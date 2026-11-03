@@ -667,3 +667,18 @@ def test_who_knows_prefers_document_owner(brain):
     assert names and names[0] == "Jelena Pavlović" and len(names) <= 2
     assert "vlasnik dokumenta" in done["ko_zna"][0]["zasto"]
     assert "Marko Kovač" in brain.people() and all(len(n.split()) == 2 for n in brain.people())
+
+
+def test_corpus_checker_flags_real_problems(corpus):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("pk", os.path.join(os.path.dirname(__file__), "..", "scripts", "proveri_korpus.py"))
+    pk = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pk)
+    errors, _ = pk.check(corpus)
+    assert errors == []
+    open(os.path.join(corpus, "dokumenti", "los.md"), "w", encoding="utf-8").write("---\npristup: teren, gost\nproveriti_do: sutra\n---\nTekst")
+    open(os.path.join(corpus, "crm.json"), "w").write("{broken")
+    errors, warnings = pk.check(corpus)
+    assert any("gost" in e for e in errors) and any("nije datum" in e for e in errors) and any("crm.json" in e for e in errors)
+    assert any("nema vlasnika" in w for w in warnings)
