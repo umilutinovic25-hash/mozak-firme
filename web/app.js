@@ -20,6 +20,7 @@ Stefan: Može. I treba nam još jedan kontejner za šut, ovaj je pun.
 Dragan: Jelena, poruči kontejner, to ide do 50 hiljada pa ne treba moje odobrenje.`;
 
 let role = localGet("uloga") || "teren";
+let totalSources = 0; // from /api/info at start; refreshed only when a source is added
 let history = [];
 let busy = false;
 
@@ -54,6 +55,7 @@ function askToken() {
 
 async function init() {
   const info = await api("/api/info");
+  totalSources = info.izvori;
   if (info.uloga_tokena) role = info.uloga_tokena;
   $("#firma").textContent = info.firma;
   // Serbian plural: 1 / 2-4 / 5+ (11-14 take the last form)
@@ -139,6 +141,13 @@ async function ask(q) {
   }
 }
 
+// the source sentence that supports the claim (server-computed span), everything escaped
+function highlight(text, span) {
+  if (!span) return esc(text);
+  const [a, z] = span;
+  return `${esc(text.slice(0, a))}<mark class="hl">${esc(text.slice(a, z))}</mark>${esc(text.slice(z))}`;
+}
+
 function feedback(el, qid) {
   if (!qid) return;
   const box = document.createElement("div");
@@ -187,7 +196,7 @@ function renderAnswer(el, text, done, q) {
   srcs.innerHTML = done.sources.map((s) => `
     <details class="src" data-n="${s.n}">
       <summary><span class="n">[${s.n}]</span><span class="t">${esc(TIP[s.tip] || s.tip || "")}</span><span>${esc(s.doc)}</span>${s.datum ? `<span class="d">${esc(s.datum)}</span>` : ""}${s.zastarelo ? `<span class="t stale">zastarelo</span>` : ""}</summary>
-      <p>${esc(s.text)}</p>
+      <p>${highlight(s.text, s.istaknuto)}</p>
     </details>`).join("");
   el.append(srcs);
   feedback(el, done.pitanje_id);
@@ -284,7 +293,7 @@ $("#meet").onsubmit = async (e) => {
       ${n.zadaci.length ? `<h4>Zadaci</h4><ul>${n.zadaci.map((z) => `<li><strong>${esc(z.ko)}</strong>: ${esc(z.sta)}${z.rok ? ` (rok ${esc(z.rok)})` : ""}</li>`).join("")}</ul>` : ""}
       <div class="saved">Zavedeno u sastanci/${esc(n.fajl)} i odmah dostupno za pitanja (vide: ${esc(n.pristup.join(", "))}).</div>
     </article>`;
-    loadSources();
+    loadSources(true);
   } catch (err) {
     out.innerHTML = `<p class="error">${esc(err.message)}</p>`;
   } finally {
@@ -340,7 +349,7 @@ function gapForm(item, g) {
     try {
       await api("/api/praznine/odgovor?uloga=uprava", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: g.ids, naslov: f.naslov.value, tekst: f.tekst.value, pristup }) });
-      loadGaps(); loadSources();
+      loadGaps(); loadSources(true);
     } catch (err) { f.insertAdjacentHTML("beforeend", `<p class="error">${esc(err.message)}</p>`); }
   };
   item.append(f);
@@ -348,8 +357,10 @@ function gapForm(item, g) {
 }
 
 /* ---------- sources ---------- */
-async function loadSources() {
-  const [mine, info] = await Promise.all([api(`/api/izvori?uloga=${role}`), api("/api/info")]);
+async function loadSources(refreshTotal = false) {
+  if (refreshTotal) totalSources = (await api("/api/info")).izvori;
+  const mine = await api(`/api/izvori?uloga=${role}`);
+  const info = { izvori: totalSources };
   if (window.describeKnown) window.describeKnown(mine);
   $("#izvori-broj").textContent = `${mine.length}/${info.izvori}`;
   $("#izvori-info").textContent = `Ova uloga vidi ${mine.length} od ${info.izvori} izvora. Ostali se ne pretražuju i ne mogu da se pojave u odgovoru.`;

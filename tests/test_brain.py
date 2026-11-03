@@ -476,3 +476,24 @@ def test_general_question_prefers_policy_and_drops_project_records(brain):
     assert tips[0] == "dokument" and "crm" not in tips
     specific = brain.rag.retrieve("Hidroizolacija kuća Jovanović Batajnica garancija", 6, "hybrid", brain.allowed("kancelarija"))
     assert "crm" in [brain.meta[h.chunk.doc_id].tip for h in specific]  # named project keeps its record
+
+
+def test_supporting_span_points_at_the_right_sentence():
+    from brain.core import supporting_span
+
+    src = "Garancija je 2 godine od primopredaje. Na hidroizolaciju i krovni pokrivač dajemo 5 godina garancije. Kupac prijavljuje reklamaciju."
+    a, b = supporting_span("Garancija na hidroizolaciju je 5 godina [1].", src)
+    assert src[a:b].startswith("Na hidroizolaciju") and src[a:b].endswith("garancije.")
+    assert supporting_span("Kran je pomeren [1].", "Ništa slično ovde nema.") is None
+
+
+def test_answer_sources_carry_highlight(brain):
+    class Says(CiteMarker):
+        def stream(self, prompt):
+            for tok in super().stream(prompt):
+                yield tok.replace("Odgovor iz izvora", "Dnevnica za rad van Beograda iznosi 3.000 RSD")
+
+    brain.rag.llm = Says("Dnevnica za rad van Beograda")
+    *_, (_, done) = list(brain.ask("Koliko iznosi dnevnica za rad van Beograda?", "teren", today=DAY))
+    cited = [s for s in done["sources"] if s.get("istaknuto")]
+    assert cited and "Dnevnica" in cited[0]["text"][slice(*cited[0]["istaknuto"])]

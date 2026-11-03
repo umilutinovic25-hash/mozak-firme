@@ -56,6 +56,24 @@ def entity_stems(loaded) -> set[str]:
     return stems - _COMMON
 
 
+def supporting_span(claim: str, source: str) -> list[int] | None:
+    """[start, end) of the source sentence that best supports the claim (shared numbers count most,
+    then shared word stems). Deterministic, no model call; None when nothing overlaps."""
+    from app.verify import _anchors, _stems  # DocuMind's own notion of "same fact"
+
+    want_a, want_w = _anchors(claim), _stems(claim)
+    best, best_score = None, 0.0
+    # a sentence ends at . ! ? only before a capital letter (or the end): "3.000 RSD" and "12. novembar" stay whole
+    for m in re.finditer(r".+?(?:[.!?](?=\s+[A-ZČĆŠĐŽ\[(]|\s*$)|(?=\n)|$)", source):
+        sent = m.group(0)
+        if len(sent.strip()) < 8:
+            continue
+        score = 3 * len(want_a & _anchors(sent)) + len(want_w & _stems(sent))
+        if score > best_score:
+            best, best_score = [m.start() + (len(sent) - len(sent.lstrip())), m.end()], score
+    return best if best_score >= 2 else None
+
+
 class BrainRag(Rag):
     """DocuMind Rag that tells the model what each source is and how old it is."""
 
@@ -177,4 +195,8 @@ class Brain:
                 if newer and same_topic and o["n"] not in {x["n"] for x in notes}:
                     notes.append({"n": o["n"], "doc": o["doc"], "datum": o["datum"], "umesto": c["n"]})
         payload["noviji_izvori"] = notes
+        for s in payload["sources"]:
+            if s["n"] in cited:
+                claim = " ".join(seg for seg in re.split(r"(?<=[.!?])\s+", answer) if f"[{s['n']}]" in seg or re.search(rf"\[[\d,\s]*\b{s['n']}\b[\d,\s]*\]", seg))
+                s["istaknuto"] = supporting_span(claim, s["text"])
         payload["zastareli_izvori"] = [s["n"] for s in payload["sources"] if s.get("zastarelo") and s["n"] in cited]
