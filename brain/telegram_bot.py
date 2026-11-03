@@ -52,12 +52,47 @@ def format_brief(b: dict) -> str:
     return "\n".join(out)[:MAX_LEN]
 
 
-HELP = "Pitaj me bilo šta o firmi (procedure, rokovi, projekti). /brifing daje pregled za danas."
+HELP = ("Pitaj me bilo šta o firmi (procedure, rokovi, projekti). /brifing daje pregled za danas. "
+        "Jutarnji brifing stiže sam; /bez_brifinga ga isključuje, /sa_brifingom ponovo uključuje.")
 
 
 class Bot:
-    def __init__(self, brain: Brain, users: dict[int, str], log: gaps.QuestionLog, today: Callable):
+    def __init__(self, brain: Brain, users: dict[int, str], log: gaps.QuestionLog, today: Callable,
+                 state_path: str | None = None, brief_time: str = "07:00"):
         self.brain, self.users, self.log, self.today = brain, users, log, today
+        self.state_path, self.brief_time = state_path, brief_time
+        self.state = self._load()  # {"bez_brifinga": [chat ids], "poslato": {chat id: "YYYY-MM-DD"}}
+
+    def _load(self) -> dict:
+        import json
+
+        if self.state_path and os.path.exists(self.state_path):
+            with open(self.state_path, encoding="utf-8") as f:
+                return json.load(f)
+        return {"bez_brifinga": [], "poslato": {}}
+
+    def _save(self) -> None:
+        import json
+
+        if self.state_path:
+            tmp = self.state_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.state, f)
+            os.replace(tmp, self.state_path)
+
+    def due_briefs(self, now) -> list[tuple[int, str]]:
+        """Morning briefing once per day per allowed chat, at or after brief_time (local time)."""
+        if now.strftime("%H:%M") < self.brief_time:
+            return []
+        day, out = now.date().isoformat(), []
+        for chat, role in self.users.items():
+            if chat in self.state["bez_brifinga"] or self.state["poslato"].get(str(chat)) == day:
+                continue
+            out.append((chat, "Dobro jutro. " + format_brief(briefing.build(self.brain, role, self.today()))))
+            self.state["poslato"][str(chat)] = day
+        if out:
+            self._save()
+        return out
 
     def handle(self, update: dict) -> list[tuple[int, str]]:
         msg = update.get("message") or {}
@@ -70,6 +105,13 @@ class Bot:
             return [(chat, f"Nemaš pristup. Pošalji upravi ovaj broj da te dodaju: {chat}")]
         if text in ("/start", "/pomoc", "/help"):
             return [(chat, f"Uloga: {src.ROLE_LABELS[role]}. {HELP}")]
+        if text.startswith("/bez_brifinga") or text.startswith("/sa_brifingom"):
+            off = text.startswith("/bez_brifinga")
+            ids = set(self.state["bez_brifinga"])
+            ids = ids | {chat} if off else ids - {chat}
+            self.state["bez_brifinga"] = sorted(ids)
+            self._save()
+            return [(chat, "Jutarnji brifing je isključen." if off else "Jutarnji brifing je uključen.")]
         if text.startswith("/brifing"):
             return [(chat, format_brief(briefing.build(self.brain, role, self.today())))]
         if text.startswith("/izvestaj"):
@@ -96,12 +138,17 @@ def run() -> None:  # pragma: no cover - network loop
     users = parse_users(os.getenv("MOZAK_TELEGRAM_KORISNICI", ""))
     if not users:
         print("Upozorenje: MOZAK_TELEGRAM_KORISNICI je prazan, bot će svima vraćati samo njihov chat id.")
-    bot = Bot(build_brain(), users, gaps.QuestionLog(os.path.join(DATA, "pitanja.jsonl")), today)
+    from datetime import datetime
+
+    bot = Bot(build_brain(), users, gaps.QuestionLog(os.path.join(DATA, "pitanja.jsonl")), today,
+              state_path=os.path.join(DATA, "telegram.json"), brief_time=os.getenv("MOZAK_BRIFING_VREME", "07:00"))
     api, offset = f"https://api.telegram.org/bot{token}", 0
     with httpx.Client(timeout=40) as http:
         while True:
             try:
                 r = http.get(f"{api}/getUpdates", params={"timeout": 30, "offset": offset})
+                for chat, reply in bot.due_briefs(datetime.now()):
+                    http.post(f"{api}/sendMessage", json={"chat_id": chat, "text": reply})
                 for upd in r.json().get("result", []):
                     offset = upd["update_id"] + 1
                     for chat, reply in bot.handle(upd):

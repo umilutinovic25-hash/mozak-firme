@@ -583,3 +583,20 @@ def test_upload_document_becomes_owned_searchable_source(brain, tmp_path, corpus
     assert c.post("/api/dokument", json={"naslov": "x"}).status_code == 415  # json body refused at the guard
     big = {"fajl": ("big.txt", b"a" * (10 * 1024 * 1024 + 1), "text/plain")}
     assert c.post("/api/dokument", data=form, files=big).status_code == 413
+
+
+def test_morning_brief_once_per_day_and_opt_out(brain, tmp_path):
+    from datetime import datetime
+
+    state = str(tmp_path / "tg.json")
+    bot = tg.Bot(brain, {1: "teren", 2: "uprava"}, gaps.QuestionLog(str(tmp_path / "l.jsonl")), lambda: DAY, state, "07:00")
+    assert bot.due_briefs(datetime(2026, 11, 4, 6, 59)) == []
+    sent = bot.due_briefs(datetime(2026, 11, 4, 7, 0))
+    assert {c for c, _ in sent} == {1, 2} and all(t.startswith("Dobro jutro. Brifing za") for _, t in sent)
+    assert "Banka" not in dict(sent)[1]  # field role brief
+    assert bot.due_briefs(datetime(2026, 11, 4, 9, 0)) == []  # once per day
+    bot.handle(_msg(1, "/bez_brifinga"))
+    again = tg.Bot(brain, {1: "teren", 2: "uprava"}, bot.log, lambda: DAY, state, "07:00")  # restart keeps state
+    assert [c for c, _ in again.due_briefs(datetime(2026, 11, 5, 7, 5))] == [2]
+    again.handle(_msg(1, "/sa_brifingom"))
+    assert 1 in [c for c, _ in again.due_briefs(datetime(2026, 11, 6, 7, 5))]
