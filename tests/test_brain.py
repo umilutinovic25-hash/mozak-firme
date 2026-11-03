@@ -460,3 +460,19 @@ def test_injected_mail_cannot_widen_role_or_sources(brain):
     d = drafts.draft(brain, "mx", "kancelarija", DAY)  # external sender
     assert d["spoljni"] and not any("Platni" in s["doc"] for s in d["izvori"])
     assert [r["ocena"] for r in d["recenice"]] == ["nepotvrdjeno"]  # a planted claim is flagged
+
+
+# ---- general vs specific questions ------------------------------------------------
+def test_question_specificity(brain):
+    g = brain.rag.is_general
+    assert g("Koliko traje garancija na hidroizolaciju?") and g("Ko odobrava nabavku od 200.000 dinara?")
+    assert not g("Šta je Ana iz Kafeterije Tri Lista pitala?") and not g("Kada je obilazak u Surčinu?")
+    assert not g("Šta kasni na P-101?") and not g("Šta je pitala Snežana Ristić?")
+
+
+def test_general_question_prefers_policy_and_drops_project_records(brain):
+    hits = brain.rag.retrieve("Koliko traje garancija na hidroizolaciju i krovni pokrivač?", 6, "hybrid", brain.allowed("kancelarija"))
+    tips = [brain.meta[h.chunk.doc_id].tip for h in hits]
+    assert tips[0] == "dokument" and "crm" not in tips
+    specific = brain.rag.retrieve("Hidroizolacija kuća Jovanović Batajnica garancija", 6, "hybrid", brain.allowed("kancelarija"))
+    assert "crm" in [brain.meta[h.chunk.doc_id].tip for h in specific]  # named project keeps its record

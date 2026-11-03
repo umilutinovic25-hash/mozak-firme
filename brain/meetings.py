@@ -15,9 +15,7 @@ class MeetingError(Exception):
     pass
 
 
-def _fold(s: str) -> str:
-    s = unicodedata.normalize("NFKD", s.lower().replace("đ", "dj"))
-    return "".join(c for c in s if not unicodedata.combining(c))
+_fold = src.fold
 
 
 def match_project(brain: Brain, text: str) -> str | None:

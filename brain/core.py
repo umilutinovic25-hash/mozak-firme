@@ -12,6 +12,7 @@ from typing import Iterator, Protocol
 import httpx
 
 from . import sources as src
+from .sources import fold
 from app.rag import Rag  # DocuMind
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
@@ -37,6 +38,24 @@ class OllamaJson:
         return json.loads(r.json()["response"])
 
 
+_COMMON = {"proj", "rado", "firm", "krov", "obje", "posl", "grad", "zgra", "nije", "dode", "zapo", "pros", "prod"}  # too generic to name one thing
+
+
+def entity_stems(loaded) -> set[str]:
+    """4-letter stems of what makes a question specific: project names, clients, places and people."""
+    text = []
+    for s in loaded:
+        if s.tip == "crm":
+            p = s.extra["projekat"]
+            text += [p["naziv"], p["klijent"], p["kontakt"], p["poslovodja"]] + [t["odgovoran"] for t in p.get("zadaci", [])]
+        elif s.tip == "mejl":
+            text += [s.extra["mejl"]["od"].split("<")[0], s.extra["mejl"]["za"]]
+        elif s.tip == "kalendar":
+            text += s.extra["dogadjaj"]["ucesnici"]
+    stems = {w[:4] for w in re.findall(r"\w+", fold(" ".join(text))) if len(w) >= 4 and not w.isdigit()}
+    return stems - _COMMON
+
+
 class BrainRag(Rag):
     """DocuMind Rag that tells the model what each source is and how old it is."""
 
@@ -48,6 +67,27 @@ class BrainRag(Rag):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.brain_meta: dict = {}
+        self.entity_stems: set[str] = set()  # projects, clients, places, people (filled by Brain.load)
+
+    def is_general(self, question: str) -> bool:
+        """True when the question names no project, client, place or person: a policy question."""
+        if re.search(r"\bP-\d{3}\b", question):
+            return False
+        words = re.findall(r"\w+", fold(question))
+        return not any(w[:4] in self.entity_stems for w in words if len(w) >= 4)
+
+    def retrieve(self, question, k=4, mode="hybrid", doc_ids=None):
+        """General questions put company documents first (policy beats one project's record) and drop
+        CRM records when two or more policy passages were found; everything else keeps the hybrid order."""
+        hits = super().retrieve(question, k, mode, doc_ids)
+        if not self.brain_meta or not self.is_general(question):
+            return hits
+        tip = lambda h: getattr(self.brain_meta.get(h.chunk.doc_id), "tip", "")
+        hits = sorted(hits, key=lambda h: tip(h) != "dokument")  # stable: keeps score order inside groups
+        # a CRM record describes one project; next to two or more policy passages it only distracts
+        if sum(tip(h) == "dokument" for h in hits) >= 2:
+            hits = [h for h in hits if tip(h) != "crm"]
+        return hits
 
     def source_label(self, hit) -> str:
         s = self.brain_meta.get(hit.chunk.doc_id)
@@ -75,6 +115,8 @@ class Brain:
             self.meta.clear()
             for s in loaded:
                 self.add(s)
+            if isinstance(self.rag, BrainRag):
+                self.rag.entity_stems = entity_stems(loaded)
         return self.stats()
 
     def add(self, s: src.Source) -> str:

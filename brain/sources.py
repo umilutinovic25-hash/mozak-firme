@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import unicodedata
 from dataclasses import dataclass, field
 
 ROLES = ("uprava", "kancelarija", "teren")
@@ -20,6 +21,12 @@ class Source:
     datum: str | None = None
     projekat: str | None = None
     extra: dict = field(default_factory=dict)
+
+
+def fold(s: str) -> str:
+    """Lowercase, đ->dj, strip diacritics: 'Surčinu' and 'surcinu' match."""
+    s = unicodedata.normalize("NFKD", s.lower().replace("đ", "dj"))
+    return "".join(c for c in s if not unicodedata.combining(c))
 
 
 def parse_front_matter(text: str) -> tuple[dict, str]:
