@@ -1,0 +1,8 @@
+[
+  {"datum": "2026-11-03", "od": "09:00", "do": "10:00", "naslov": "Nedeljni sastanak uprave", "mesto": "Kancelarija, Glavna 41", "ucesnici": ["Marko Kovač", "Dragan Mitić", "Jelena Pavlović"], "projekat": null, "pristup": ["uprava", "kancelarija"]},
+  {"datum": "2026-11-04", "od": "07:30", "do": "08:00", "naslov": "Pregled skele, istočna fasada", "mesto": "Gradilište P-101, Cara Dušana 12", "ucesnici": ["Nikola Petrović"], "projekat": "P-101", "pristup": ["uprava", "kancelarija", "teren"]},
+  {"datum": "2026-11-04", "od": "11:00", "do": "12:00", "naslov": "Poziv: Kafeterija Tri Lista, ponuda", "mesto": "telefon", "ucesnici": ["Jelena Pavlović"], "projekat": "P-103", "pristup": ["uprava", "kancelarija"]},
+  {"datum": "2026-11-04", "od": "13:00", "do": "14:30", "naslov": "Obilazak krova škole sa nadzorom opštine", "mesto": "OŠ Vuk Karadžić, Surčin", "ucesnici": ["Dragan Mitić", "Stefan Ilić", "Snežana Ristić"], "projekat": "P-102", "pristup": ["uprava", "kancelarija", "teren"]},
+  {"datum": "2026-11-05", "od": "10:00", "do": "11:00", "naslov": "Reklamacija: vlaga u podrumu, kuća Jovanović", "mesto": "Batajnica", "ucesnici": ["Dragan Mitić"], "projekat": "P-104", "pristup": ["uprava", "kancelarija"]},
+  {"datum": "2026-11-06", "od": "12:00", "do": "13:00", "naslov": "Banka Intesa: kreditna linija za obrtna sredstva", "mesto": "Banka Intesa, Zemun", "ucesnici": ["Marko Kovač"], "projekat": null, "pristup": ["uprava"]}
+]

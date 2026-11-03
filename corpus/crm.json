@@ -1,0 +1,67 @@
+{
+  "projekti": [
+    {
+      "sifra": "P-101",
+      "naziv": "Stambena zgrada Zemun, Cara Dušana 12",
+      "klijent": "Investinvest d.o.o.",
+      "kontakt": "Branko Lazić, 064 221 9087",
+      "status": "u toku",
+      "faza": "grubi radovi, ploča iznad 3. sprata",
+      "poslovodja": "Nikola Petrović",
+      "vrednost_rsd": 48000000,
+      "rok": "2027-03-31",
+      "pristup": ["uprava", "kancelarija", "teren"],
+      "zadaci": [
+        {"opis": "Poručiti armaturu za ploču 4. sprata kod Metal-Prometa", "odgovoran": "Jelena Pavlović", "rok": "2026-11-05", "zavrsen": false},
+        {"opis": "Ispostaviti 4. privremenu situaciju Investinvestu", "odgovoran": "Jelena Pavlović", "rok": "2026-11-03", "zavrsen": false},
+        {"opis": "Pregled skele na istočnoj fasadi", "odgovoran": "Nikola Petrović", "rok": "2026-11-04", "zavrsen": false}
+      ]
+    },
+    {
+      "sifra": "P-102",
+      "naziv": "Rekonstrukcija krova OŠ Vuk Karadžić, Surčin",
+      "klijent": "Gradska opština Surčin",
+      "kontakt": "Snežana Ristić, 011 844 2010",
+      "status": "u toku, kasni",
+      "faza": "skidanje starog crepa završeno 70%",
+      "poslovodja": "Stefan Ilić",
+      "vrednost_rsd": 9600000,
+      "rok": "2026-11-28",
+      "pristup": ["uprava", "kancelarija", "teren"],
+      "zadaci": [
+        {"opis": "Poslati opštini zahtev za produženje roka za 10 dana zbog kiše", "odgovoran": "Marko Kovač", "rok": "2026-11-02", "zavrsen": false},
+        {"opis": "Dovesti drugu ekipu krovopokrivača sa P-101 na tri dana", "odgovoran": "Dragan Mitić", "rok": "2026-11-06", "zavrsen": false}
+      ]
+    },
+    {
+      "sifra": "P-103",
+      "naziv": "Adaptacija poslovnog prostora, Novi Beograd Blok 23",
+      "klijent": "Kafeterija Tri Lista",
+      "kontakt": "Ana Đorđević, 065 330 1122",
+      "status": "ponuda poslata",
+      "faza": "čeka se odgovor klijenta na ponudu od 4.940.000 RSD (130 m²)",
+      "poslovodja": "nije dodeljen",
+      "vrednost_rsd": 4940000,
+      "rok": "ponuda važi do 2026-11-19",
+      "pristup": ["uprava", "kancelarija"],
+      "zadaci": [
+        {"opis": "Pozvati Anu Đorđević u vezi sa ponudom", "odgovoran": "Jelena Pavlović", "rok": "2026-11-04", "zavrsen": false}
+      ]
+    },
+    {
+      "sifra": "P-104",
+      "naziv": "Porodična kuća Jovanović, Batajnica",
+      "klijent": "Petar Jovanović",
+      "kontakt": "Petar Jovanović, 062 455 7810",
+      "status": "završen 2026-06-12, u garanciji",
+      "faza": "garantni rok do 2028-06-12 (hidroizolacija do 2031-06-12)",
+      "poslovodja": "Nikola Petrović",
+      "vrednost_rsd": 14200000,
+      "rok": "završen",
+      "pristup": ["uprava", "kancelarija"],
+      "zadaci": [
+        {"opis": "Izlazak na teren zbog vlage u podrumu (reklamacija od 2026-10-29)", "odgovoran": "Dragan Mitić", "rok": "2026-11-05", "zavrsen": false}
+      ]
+    }
+  ]
+}
