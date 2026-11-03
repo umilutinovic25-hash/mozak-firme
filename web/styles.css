@@ -201,3 +201,6 @@ main { max-width: 900px; margin: 0 auto; padding: 24px; }
 .upload fieldset label { display: flex; gap: 6px; align-items: center; }
 .upload .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .upload button[type="submit"] { border: 0; background: var(--accent); color: var(--accent-ink); padding: 8px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+.note ul.tasks { list-style: none; padding: 0; display: grid; gap: 6px; }
+.note ul.tasks li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.note .to-crm { padding: 3px 10px; font-size: 12px; }

@@ -296,9 +296,18 @@ $("#meet").onsubmit = async (e) => {
       <h3>${esc(n.naslov)}</h3><div class="muted">${esc(n.datum)}${n.projekat ? " · projekat " + esc(n.projekat) : ""}</div>
       <h4>Rezime</h4><p>${esc(n.rezime)}</p>
       ${n.odluke.length ? `<h4>Odluke</h4><ul>${n.odluke.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>` : ""}
-      ${n.zadaci.length ? `<h4>Zadaci</h4><ul>${n.zadaci.map((z) => `<li><strong>${esc(z.ko)}</strong>: ${esc(z.sta)}${z.rok ? ` (rok ${esc(z.rok)})` : ""}</li>`).join("")}</ul>` : ""}
+      ${n.zadaci.length ? `<h4>Zadaci</h4><ul class="tasks">${n.zadaci.map((z, i) => `<li><span><strong>${esc(z.ko)}</strong>: ${esc(z.sta)}${z.rok ? ` (rok ${esc(z.rok)})` : ""}</span>${n.projekat ? `<button type="button" class="ghost small to-crm" data-i="${i}">Dodaj u CRM ${esc(n.projekat)}</button>` : ""}</li>`).join("")}</ul>` : ""}
       <div class="saved">Zavedeno u sastanci/${esc(n.fajl)} i odmah dostupno za pitanja (vide: ${esc(n.pristup.join(", "))}).</div>
     </article>`;
+    out.querySelectorAll(".to-crm").forEach((btn) => (btn.onclick = async () => {
+      const z = n.zadaci[+btn.dataset.i];
+      btn.disabled = true;
+      try {
+        await api("/api/crm/zadatak", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projekat: n.projekat, opis: z.sta, odgovoran: z.ko, rok: z.rok, uloga: role }) });
+        btn.textContent = "Dodato u CRM";
+      } catch (err) { btn.textContent = err.message; btn.disabled = false; }
+    }));
     loadSources(true);
   } catch (err) {
     out.innerHTML = `<p class="error">${esc(err.message)}</p>`;

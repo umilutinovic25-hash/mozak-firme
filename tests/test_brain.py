@@ -600,3 +600,13 @@ def test_morning_brief_once_per_day_and_opt_out(brain, tmp_path):
     assert [c for c, _ in again.due_briefs(datetime(2026, 11, 5, 7, 5))] == [2]
     again.handle(_msg(1, "/sa_brifingom"))
     assert 1 in [c for c, _ in again.due_briefs(datetime(2026, 11, 6, 7, 5))]
+
+
+def test_meeting_task_to_crm_after_confirmation(brain, tmp_path):
+    c = TestClient(make_app(brain, gaps.QuestionLog(str(tmp_path / "l.jsonl"))))
+    body = {"projekat": "P-102", "opis": "Poručiti 300 komada crepa", "odgovoran": "Jelena Pavlović", "rok": "2026-11-05", "uloga": "teren"}
+    assert c.post("/api/crm/zadatak", json=body).status_code == 200
+    assert any(t["opis"] == "Poručiti 300 komada crepa" and t["stanje"] == "sutra" for t in briefing.build(brain, "teren", DAY)["zadaci"])
+    assert c.post("/api/crm/zadatak", json=body).status_code == 409  # duplicate
+    assert c.post("/api/crm/zadatak", json={**body, "projekat": "P-103"}).status_code == 404  # office-only project
+    assert c.post("/api/crm/zadatak", json={**body, "projekat": "P-999", "uloga": "uprava"}).status_code == 404

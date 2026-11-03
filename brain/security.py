@@ -75,10 +75,10 @@ ACTIONS = {
     "/api/pitaj": "pitanje", "/api/brifing": "brifing", "/api/nacrt": "nacrt", "/api/sastanak": "sastanak",
     "/api/izvori": "izvori", "/api/praznine": "praznine", "/api/praznine/eval": "praznine_eval",
     "/api/praznine/odgovor": "odgovor_na_prazninu", "/api/izvestaj": "izvestaj", "/api/osvezi": "osvezi",
-    "/api/info": "info", "/api/pristup": "dnevnik_pristupa", "/api/dokument": "dodaj_dokument",
+    "/api/info": "info", "/api/pristup": "dnevnik_pristupa", "/api/dokument": "dodaj_dokument", "/api/crm/zadatak": "crm_zadatak",
 }
 REASONS = {401: "bez_tokena", 403: "zabranjeno", 404: "ne_postoji", 415: "pogresan_format", 421: "nepoznat_host",
-           422: "neispravan_zahtev", 400: "neispravan_zahtev", 503: "zauzeto"}
+           422: "neispravan_zahtev", 400: "neispravan_zahtev", 409: "vec_postoji", 503: "zauzeto"}
 
 
 class AuditLog:

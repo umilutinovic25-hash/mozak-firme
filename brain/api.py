@@ -53,6 +53,14 @@ class Nacrt(BaseModel):
     uloga: str
 
 
+class CrmZadatak(BaseModel):
+    projekat: str = Field(pattern=r"^P-\d{3}$")
+    opis: str = Field(min_length=3, max_length=200)
+    odgovoran: str = Field(min_length=2, max_length=80)
+    rok: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    uloga: str | None = None
+
+
 class Ocena(BaseModel):
     ocena: int = Field(ge=-1, le=1)
     komentar: str | None = Field(default=None, max_length=500)
@@ -202,6 +210,19 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         path = meetings.write_document(brain.corpus_dir, naslov, pages, roles, vlasnik, proveriti_do, (name, data), today(), spolja)
         doc_id = brain.add(src.load_markdown(path, "dokument"))
         return {"doc_id": doc_id, "fajl": os.path.basename(path), "strana": len(pages), "ocr_strana": ocr_pages}
+
+    @app.post("/api/crm/zadatak")
+    def crm_zadatak(request: Request, z: CrmZadatak):
+        role = role_or_400(request, z.uloga)
+        visible = {s.projekat for i, s in brain.meta.items() if s.tip == "crm" and i in brain.allowed(role)}
+        if z.projekat not in visible:
+            raise HTTPException(404, "Projekat ne postoji")  # same answer whether hidden or missing
+        try:
+            row = meetings.add_crm_task(brain.corpus_dir, z.projekat, z.opis, z.odgovoran, z.rok)
+        except meetings.MeetingError as e:
+            raise HTTPException(409, str(e))
+        brain.load()
+        return {"projekat": z.projekat, **row}
 
     @app.post("/api/osvezi")
     def osvezi(request: Request, uloga: str | None = None):

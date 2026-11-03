@@ -176,3 +176,24 @@ def write_document(corpus_dir: str, title: str, pages: list[str], pristup: list[
         with open(os.path.join(odir, os.path.basename(path)[:-3] + ext), "wb") as f:
             f.write(data)
     return path
+
+
+def add_crm_task(corpus_dir: str, project: str, task: str, owner: str, due: str | None) -> dict:
+    """Appends one open task to a CRM project (atomic rewrite of crm.json)."""
+    import json
+
+    path = os.path.join(corpus_dir, "crm.json")
+    with open(path, encoding="utf-8") as f:
+        crm = json.load(f)
+    p = next((x for x in crm["projekti"] if x["sifra"] == project), None)
+    if p is None:
+        raise MeetingError("Projekat ne postoji")
+    row = {"opis": " ".join(task.split())[:200], "odgovoran": " ".join(owner.split())[:80], "rok": due or "nije određen", "zavrsen": False}
+    if any(t["opis"] == row["opis"] and not t.get("zavrsen") for t in p.get("zadaci", [])):
+        raise MeetingError("Isti otvoren zadatak već postoji")
+    p.setdefault("zadaci", []).append(row)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(crm, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+    return row
