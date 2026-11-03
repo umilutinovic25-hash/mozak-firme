@@ -36,6 +36,9 @@ def ask(q: str, role: str) -> tuple[str, dict]:
 
 def main():
     cases = json.load(open(os.path.join(HERE, "pitanja.json"), encoding="utf-8"))
+    learned = os.getenv("MOZAK_EVAL_DNEVNIK", os.path.join(os.path.dirname(HERE), "data", "eval-iz-dnevnika.json"))
+    if os.path.exists(learned):  # cases that grew out of closed knowledge gaps
+        cases += json.load(open(learned, encoding="utf-8"))
     rows, passed = [], 0
     for c in cases:
         t0 = time.time()

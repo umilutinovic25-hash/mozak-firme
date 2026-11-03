@@ -1,3 +1,4 @@
+import os
 from datetime import date
 
 import pytest
@@ -12,9 +13,12 @@ DAY = date(2026, 11, 4)
 
 
 def make_app(brain, log=None, tokens=None, limit=2):
+    import tempfile
+
     from brain.security import Admission
 
-    return create_app(brain, log, guard=({"testserver"}, tokens or {}, Admission(limit)))
+    ev = os.path.join(tempfile.mkdtemp(), "eval.json")
+    return create_app(brain, log, guard=({"testserver"}, tokens or {}, Admission(limit)), eval_path=ev)
 
 
 def test_corpus_loads_every_source_type():
@@ -258,7 +262,7 @@ def test_gap_loop_through_api(brain, tmp_path):
     ids = rep["praznine"][0]["ids"]
     r = c.post("/api/praznine/odgovor", params={"uloga": "uprava"},
                json={"ids": ids, "naslov": "Podaci o firmi", "tekst": "PIB firme Kovač Gradnja je 104512339.", "pristup": ["uprava", "teren"]})
-    assert r.status_code == 200 and r.json()["zatvoreno"] == 2
+    assert r.status_code == 200 and r.json()["zatvoreno"] == 2 and r.json()["eval_slucajeva"] == 2
     assert c.get("/api/praznine", params={"uloga": "uprava"}).json()["praznine"] == []
     assert any(s["naziv"] == "Podaci o firmi" for s in brain.visible_sources("teren"))
     assert len(c.get("/api/praznine/eval", params={"uloga": "uprava"}).json()) == 2
@@ -497,3 +501,14 @@ def test_answer_sources_carry_highlight(brain):
     *_, (_, done) = list(brain.ask("Koliko iznosi dnevnica za rad van Beograda?", "teren", today=DAY))
     cited = [s for s in done["sources"] if s.get("istaknuto")]
     assert cited and "Dnevnica" in cited[0]["text"][slice(*cited[0]["istaknuto"])]
+
+
+def test_closed_gap_becomes_regression_cases(tmp_path):
+    log = gaps.QuestionLog(str(tmp_path / "l.jsonl"))
+    a = log.record("Koji je PIB firme?", "teren", False, [])
+    b = log.record("PIB firme za fakturu?", "kancelarija", False, [])
+    cases = gaps.cases_from_closed_gap(log, [a, b, "nema"], "Podaci o firmi", "PIB je 104512339, matični broj 20541278.")
+    assert [c["uloga"] for c in cases] == ["teren", "kancelarija"]
+    assert cases[0]["izvor"] == "Podaci o firmi" and set(cases[0]["sadrzi"]) == {"104512339", "20541278"}
+    path = str(tmp_path / "eval.json")
+    assert gaps.append_cases(path, cases) == 2 and gaps.append_cases(path, cases) == 0  # no duplicates

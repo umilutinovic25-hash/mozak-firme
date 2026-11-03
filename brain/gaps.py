@@ -134,3 +134,31 @@ def as_eval_cases(log: QuestionLog) -> list[dict]:
         if r["ocena"] == -1 or (r["zatvoreno"] and not r["odgovoreno"]):
             out.append({"uloga": r["uloga"], "pitanje": r["pitanje"], "izvor": "", "sadrzi": [], "napomena": r.get("komentar") or "iz dnevnika pitanja"})
     return out
+
+
+def cases_from_closed_gap(log: QuestionLog, ids: list[str], title: str, answer: str) -> list[dict]:
+    """Every question in a gap that management answered becomes a regression case: the new document
+    must be cited and its key numbers/codes must be in the answer."""
+    from app.verify import _anchors  # DocuMind's notion of a checkable fact
+
+    facts = sorted(_anchors(answer), key=len, reverse=True)[:2]
+    rows = {r["id"]: r for r in log.rows()}
+    return [
+        {"uloga": rows[i]["uloga"], "pitanje": rows[i]["pitanje"], "izvor": title, "sadrzi": facts, "tema": "iz dnevnika"}
+        for i in ids
+        if i in rows
+    ]
+
+
+def append_cases(path: str, cases: list[dict]) -> int:
+    existing = []
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            existing = json.load(f)
+    seen = {(c["uloga"], c["pitanje"]) for c in existing}
+    new = [c for c in cases if (c["uloga"], c["pitanje"]) not in seen]
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(existing + new, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+    return len(new)

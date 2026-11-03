@@ -63,8 +63,10 @@ class OdgovorNaPrazninu(BaseModel):
     vlasnik: str = Field(default="Marko Kovač", max_length=80)
 
 
-def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, guard: tuple | None = None) -> FastAPI:
+def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, guard: tuple | None = None,
+               eval_path: str | None = None) -> FastAPI:
     log = log or gaps.QuestionLog(os.path.join(DATA, "pitanja.jsonl"))
+    eval_path = eval_path or os.path.join(DATA, "eval-iz-dnevnika.json")  # data/: demo writes stay out of git
     if brain is None:
         emb, llm = make_providers()
         brain = Brain(BrainRag(emb, llm, store=NumpyStore(DATA)), CORPUS, OllamaJson())
@@ -151,7 +153,9 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         management_only(request, uloga)
         path = meetings.write_faq(brain.corpus_dir, o.naslov, o.tekst, o.pristup, o.vlasnik, today())
         doc_id = brain.add(src.load_markdown(path, "dokument"))
-        return {"doc_id": doc_id, "fajl": os.path.basename(path), "zatvoreno": log.close(o.ids)}
+        cases = gaps.cases_from_closed_gap(log, o.ids, o.naslov.strip(), o.tekst)
+        added = gaps.append_cases(eval_path, cases)
+        return {"doc_id": doc_id, "fajl": os.path.basename(path), "zatvoreno": log.close(o.ids), "eval_slucajeva": added}
 
     @app.post("/api/osvezi")
     def osvezi(request: Request, uloga: str | None = None):
