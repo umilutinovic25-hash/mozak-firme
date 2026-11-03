@@ -188,3 +188,7 @@ main { max-width: 900px; margin: 0 auto; padding: 24px; }
 .report-head h2 { margin: 0; font-size: 16px; }
 #izvestaj h2:not(.report-head h2) { font-size: 15px; margin: 32px 0 10px; }
 .report-head .ghost.small { padding: 5px 12px; font-size: 13px; }
+.audit { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.audit th, .audit td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.audit th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.audit tr.odbijeno td:last-child { color: var(--warn); }

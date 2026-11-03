@@ -17,8 +17,9 @@ def make_app(brain, log=None, tokens=None, limit=2):
 
     from brain.security import Admission
 
-    ev = os.path.join(tempfile.mkdtemp(), "eval.json")
-    return create_app(brain, log, guard=({"testserver"}, tokens or {}, Admission(limit)), eval_path=ev)
+    tmp = tempfile.mkdtemp()
+    return create_app(brain, log, guard=({"testserver"}, tokens or {}, Admission(limit)),
+                      eval_path=os.path.join(tmp, "eval.json"), audit_path=os.path.join(tmp, "pristup.jsonl"))
 
 
 def test_corpus_loads_every_source_type():
@@ -547,3 +548,19 @@ def test_bot_report_only_for_management(brain, tmp_path):
     bot = tg.Bot(brain, {1: "teren", 2: "uprava"}, log, lambda: DAY)
     assert "samo uprava" in bot.handle(_msg(1, "/izvestaj"))[0][1]
     assert bot.handle(_msg(2, "/izvestaj"))[0][1].startswith("# Nedeljni izveštaj")
+
+
+def test_access_log_records_allowed_and_refused_with_closed_fields(brain, tmp_path):
+    c = TestClient(make_app(brain, gaps.QuestionLog(str(tmp_path / "l.jsonl"))))
+    c.post("/api/pitaj", json={"pitanje": "TAJNA-RECENICA dnevnica?", "uloga": "teren"})
+    c.get("/api/praznine", params={"uloga": "teren"})
+    c.post("/api/pitaj", content="x", headers={"content-type": "text/plain"})
+    rows = c.get("/api/pristup", params={"uloga": "uprava"}).json()
+    by = [(r["akcija"], r["uloga"], r["ishod"], r["razlog"]) for r in rows]
+    assert ("pitanje", "teren", "ok", None) in by
+    assert ("praznine", "teren", "odbijeno", "zabranjeno") in by
+    assert ("pitanje", None, "odbijeno", "pogresan_format") in by
+    assert all(set(r) == {"vreme", "zahtev", "akcija", "uloga", "ishod", "razlog", "status"} for r in rows)
+    assert "TAJNA-RECENICA" not in str(rows)
+    c.get("/api/izvori", params={"uloga": "gost\n{\"akcija\":\"lazno\"}"})
+    assert all(r["uloga"] in (None, "teren", "kancelarija", "uprava") for r in c.get("/api/pristup", params={"uloga": "uprava"}).json())

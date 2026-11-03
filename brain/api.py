@@ -64,7 +64,7 @@ class OdgovorNaPrazninu(BaseModel):
 
 
 def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, guard: tuple | None = None,
-               eval_path: str | None = None) -> FastAPI:
+               eval_path: str | None = None, audit_path: str | None = None) -> FastAPI:
     log = log or gaps.QuestionLog(os.path.join(DATA, "pitanja.jsonl"))
     eval_path = eval_path or os.path.join(DATA, "eval-iz-dnevnika.json")  # data/: demo writes stay out of git
     if brain is None:
@@ -72,8 +72,9 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         brain = Brain(BrainRag(emb, llm, store=NumpyStore(DATA)), CORPUS, OllamaJson())
         brain.load()
     hosts, tokens, admission = guard or security.settings()
+    audit = security.AuditLog(audit_path if audit_path is not None else os.path.join(DATA, "pristup.jsonl"))
     app = FastAPI(title="Mozak firme", docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(security.Guard, hosts=hosts, tokens=tokens, admission=admission)
+    app.add_middleware(security.Guard, hosts=hosts, tokens=tokens, admission=admission, audit=audit)
     app.state.brain, app.state.admission = brain, admission
 
     def role_or_400(request: Request, uloga: str | None) -> str:
@@ -82,6 +83,7 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
             return bound
         if uloga not in src.ROLES:
             raise HTTPException(400, f"Uloga mora biti jedna od: {', '.join(src.ROLES)}")
+        request.state.body_role = uloga  # for the access log (enum-validated above)
         return uloga
 
     @app.get("/api/info")
@@ -165,6 +167,11 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
             return PlainTextResponse(report.to_markdown(r), media_type="text/markdown; charset=utf-8",
                                      headers={"Content-Disposition": f'attachment; filename="izvestaj-{r["do"]}.md"'})
         return r
+
+    @app.get("/api/pristup")
+    def pristup(request: Request, uloga: str | None = None):
+        management_only(request, uloga)
+        return audit.tail()
 
     @app.post("/api/osvezi")
     def osvezi(request: Request, uloga: str | None = None):

@@ -381,7 +381,11 @@ async function loadReport() {
       <h2>Šta ljudi pitaju, a nigde nije zapisano</h2>
       <div class="list">${r.otvorene_praznine.map((g) => `<div class="item"><span class="tag ${g.broj > 1 ? "kasni" : "sutra"}">${g.broj}×</span><span>${esc(g.pitanje)}</span><span class="meta">${esc(g.uloge.join(", "))}</span></div>`).join("") || `<p class="muted">Nema otvorenih praznina.</p>`}</div>
       <h2>Dokumenti za proveru</h2>
-      <div class="list">${r.zastareli_dokumenti.map((d) => `<div class="item"><span class="tag kasni">provera</span><span>${esc(d.naziv)}</span><span class="meta">rok ${esc(d.proveriti_do)} · ${esc(d.vlasnik || "bez vlasnika")}</span></div>`).join("") || `<p class="muted">Svi dokumenti su provereni.</p>`}</div>`;
+      <div class="list">${r.zastareli_dokumenti.map((d) => `<div class="item"><span class="tag kasni">provera</span><span>${esc(d.naziv)}</span><span class="meta">rok ${esc(d.proveriti_do)} · ${esc(d.vlasnik || "bez vlasnika")}</span></div>`).join("") || `<p class="muted">Svi dokumenti su provereni.</p>`}</div>
+      <h2>Dnevnik pristupa (poslednjih 20)</h2>
+      <table class="audit"><thead><tr><th>Vreme</th><th>Uloga</th><th>Akcija</th><th>Ishod</th></tr></thead><tbody>
+      ${(await api("/api/pristup?uloga=uprava")).slice(0, 20).map((x) => `<tr class="${x.ishod}"><td>${esc(x.vreme.slice(5, 16).replace("T", " "))}</td><td>${esc(x.uloga || "—")}</td><td>${esc(x.akcija)}</td><td>${esc(x.ishod === "ok" ? "dozvoljeno" : "odbijeno: " + x.razlog)}</td></tr>`).join("")}
+      </tbody></table>`;
     $("#report-md").onclick = async () => {
       const res = await fetch("/api/izvestaj?uloga=uprava&format=md", authed());
       const url = URL.createObjectURL(await res.blob());

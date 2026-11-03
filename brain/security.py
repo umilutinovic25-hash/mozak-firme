@@ -10,8 +10,11 @@
 from __future__ import annotations
 
 import hmac
+import json
 import os
 import threading
+import uuid
+from datetime import datetime
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -68,12 +71,64 @@ class Admission:
             self.active = max(0, self.active - 1)
 
 
+ACTIONS = {
+    "/api/pitaj": "pitanje", "/api/brifing": "brifing", "/api/nacrt": "nacrt", "/api/sastanak": "sastanak",
+    "/api/izvori": "izvori", "/api/praznine": "praznine", "/api/praznine/eval": "praznine_eval",
+    "/api/praznine/odgovor": "odgovor_na_prazninu", "/api/izvestaj": "izvestaj", "/api/osvezi": "osvezi",
+    "/api/info": "info", "/api/pristup": "dnevnik_pristupa",
+}
+REASONS = {401: "bez_tokena", 403: "zabranjeno", 404: "ne_postoji", 415: "pogresan_format", 421: "nepoznat_host",
+           422: "neispravan_zahtev", 400: "neispravan_zahtev", 503: "zauzeto"}
+
+
+class AuditLog:
+    """Append-only access log with a closed field set: never bodies, questions, tokens or free text
+    from the client. Allowed and refused requests are both recorded."""
+
+    def __init__(self, path: str | None):
+        self.path, self._lock = path, threading.Lock()
+        if path:
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+
+    def write(self, *, action: str, role: str | None, status: int, request_id: str) -> None:
+        if not self.path:
+            return
+        row = {
+            "vreme": datetime.now().isoformat(timespec="seconds"),
+            "zahtev": request_id,
+            "akcija": action,
+            "uloga": role if role in src.ROLES else None,
+            "ishod": "ok" if status < 400 else "odbijeno",
+            "razlog": None if status < 400 else REASONS.get(status, "greska"),
+            "status": status,
+        }
+        with self._lock, open(self.path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    def tail(self, n: int = 200) -> list[dict]:
+        if not self.path or not os.path.exists(self.path):
+            return []
+        with open(self.path, encoding="utf-8") as f:
+            return [json.loads(line) for line in f.readlines()[-n:]][::-1]
+
+
 class Guard(BaseHTTPMiddleware):
-    def __init__(self, app, hosts: set[str], tokens: dict[str, str], admission: Admission):
+    def __init__(self, app, hosts: set[str], tokens: dict[str, str], admission: Admission, audit: AuditLog | None = None):
         super().__init__(app)
         self.hosts, self.tokens, self.admission = hosts, tokens, admission
+        self.audit = audit or AuditLog(None)
 
     async def dispatch(self, request: Request, call_next):
+        response = await self._dispatch(request, call_next)
+        path = request.url.path
+        if path.startswith("/api/"):
+            action = ACTIONS.get(path) or ("ocena" if path.startswith("/api/ocena/") else "nepoznato")
+            role = getattr(request.state, "token_role", None) or request.query_params.get("uloga") or getattr(request.state, "body_role", None)
+            self.audit.write(action=action, role=role, status=response.status_code, request_id=request.state.request_id)
+        return response
+
+    async def _dispatch(self, request: Request, call_next):
+        request.state.request_id = uuid.uuid4().hex[:12]
         host = request.headers.get("host", "")
         if host not in self.hosts:
             return self._deny(421, "Nepoznat host")
