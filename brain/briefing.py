@@ -77,9 +77,9 @@ def rule_text(item: dict) -> str:
     t, m = item["zadatak"], item["mejl"]
     if t:
         head = {"kasni": "Kasni", "danas": "Danas"}[t["stanje"]]
-        extra = f"; čeka i mejl \"{m['naslov']}\" ({_sender(m)})" if m else ""
+        extra = f"; čeka i mejl „{m['naslov']}“ ({_sender(m)})" if m else ""
         return f"{head}: {t['opis']} ({t['odgovoran']}, rok {t['rok']}){extra}."
-    return f"Odgovoriti na mejl \"{m['naslov']}\" ({_sender(m)})."
+    return f"Odgovoriti na mejl „{m['naslov']}“ ({_sender(m)})."
 
 
 def _sender(m: dict) -> str:

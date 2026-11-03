@@ -1,5 +1,10 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// authored line icons (one stroke weight), not emoji
+const ICON = {
+  up: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7v7H2.5V7zM5 7l3-5c1 0 1.7.8 1.5 1.8L9 6h3.6c.9 0 1.6.9 1.3 1.8l-1.6 5.3c-.2.6-.7.9-1.3.9H5"/></svg>`,
+  down: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9V2H2.5v7zM5 9l3 5c1 0 1.7-.8 1.5-1.8L9 10h3.6c.9 0 1.6-.9 1.3-1.8L12.3 2.9c-.2-.6-.7-.9-1.3-.9H5"/></svg>`,
+};
 const TIP = { dokument: "Dokument", mejl: "Mejl", kalendar: "Kalendar", crm: "CRM", sastanak: "Sastanak" };
 const PRIMERI = {
   teren: ["Ko odobrava nabavku od 200.000 dinara?", "Kada je betoniranje ploče 4. sprata?", "Do kada prijavljujem povredu?", "Koja je neto plata poslovođe?"],
@@ -51,6 +56,16 @@ async function init() {
   const info = await api("/api/info");
   if (info.uloga_tokena) role = info.uloga_tokena;
   $("#firma").textContent = info.firma;
+  // Serbian plural: 1 / 2-4 / 5+ (11-14 take the last form)
+  const KIND = { dokument: ["dokument", "dokumenta", "dokumenata"], mejl: ["mejl", "mejla", "mejlova"], kalendar: ["događaj", "događaja", "događaja"], crm: ["projekat", "projekta", "projekata"], sastanak: ["zapisnik", "zapisnika", "zapisnika"] };
+  const form = (n) => (n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2);
+  window.describeKnown = (list) => {
+    const by = {};
+    list.forEach((x) => (by[x.tip] = (by[x.tip] || 0) + 1));
+    const parts = Object.entries(by).map(([k, n]) => `${n} ${esc((KIND[k] || [k, k, k])[form(n)])}`).join(", ");
+    $("#known").innerHTML = `Tvoja uloga vidi <strong>${list.length}</strong> ${["izvor", "izvora", "izvora"][form(list.length)]}: ${parts}.`;
+  };
+  $("#empty").insertAdjacentHTML("afterbegin", `<p class="known" id="known"></p>`);
   const d = new Date(info.danas + "T12:00:00");
   $("#danas").textContent = "Danas: " + d.toLocaleDateString("sr-Latn-RS", { weekday: "long", day: "numeric", month: "long" });
   const box = $("#roles");
@@ -129,8 +144,8 @@ function feedback(el, qid) {
   const box = document.createElement("div");
   box.className = "rate";
   box.innerHTML = `<span>Da li je odgovor koristan?</span>
-    <button type="button" data-v="1" aria-label="Koristan">👍</button>
-    <button type="button" data-v="-1" aria-label="Nije koristan">👎</button>`;
+    <button type="button" data-v="1" aria-label="Koristan">${ICON.up}</button>
+    <button type="button" data-v="-1" aria-label="Nije koristan">${ICON.down}</button>`;
   box.querySelectorAll("button").forEach((b) => (b.onclick = async () => {
     const v = +b.dataset.v;
     let komentar = null;
@@ -141,7 +156,7 @@ function feedback(el, qid) {
     }
     try {
       await api(`/api/ocena/${qid}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ocena: v, komentar }) });
-      box.innerHTML = `<span>${v === 1 ? "Hvala!" : "Hvala, uprava će to videti u praznina u znanju."}</span>`;
+      box.innerHTML = `<span>${v === 1 ? "Hvala!" : "Hvala, uprava će to videti u prazninama u znanju."}</span>`;
     } catch (err) { box.innerHTML = `<span class="error">${esc(err.message)}</span>`; }
   }));
   el.append(box);
@@ -287,7 +302,8 @@ async function loadGaps() {
       <div class="stats">
         <div><strong>${r.ukupno}</strong><span>pitanja</span></div>
         <div><strong>${pct}%</strong><span>odgovoreno iz izvora</span></div>
-        <div><strong>${r.pozitivno} / ${r.negativno}</strong><span>👍 / 👎</span></div>
+        <div><strong>${r.pozitivno}</strong><span>korisnih</span></div>
+        <div><strong>${r.negativno}</strong><span>nekorisnih</span></div>
         <div><strong>~${r.procena_sati} h</strong><span>ušteđeno (procena: ${r.minuta_po_pitanju} min po odgovorenom pitanju)</span></div>
       </div>
       <h2>Pitanja na koja firma nema zapisan odgovor</h2>
@@ -295,7 +311,7 @@ async function loadGaps() {
         <div class="item gap"><span class="tag ${g.broj > 1 ? "kasni" : "sutra"}">${g.broj}×</span><span>${esc(g.pitanje)}</span>
           <span class="meta">Pitali: ${esc(g.uloge.join(", "))} · poslednji put ${esc(g.poslednje.slice(0, 10))}${g.varijante.length > 1 ? " · i kao: " + g.varijante.filter((v) => v !== g.pitanje).map(esc).join(" / ") : ""}</span>
           <button type="button" class="ghost small" data-i="${i}">Napiši odgovor</button></div>`).join("") || `<p class="muted">Nema otvorenih praznina.</p>`}</div>
-      <h2>Odgovori ocenjeni sa 👎</h2>
+      <h2>Odgovori ocenjeni kao nekorisni</h2>
       <div class="list">${r.losi_odgovori.map((b) => `
         <div class="item"><span class="when">${esc(b.vreme.slice(5, 10).split("-").reverse().join(".") + ".")}</span><span>${esc(b.pitanje)}</span>
           <span class="meta">${esc(b.uloga)}${b.komentar ? " · „" + esc(b.komentar) + "“" : ""} · izvori: ${esc(b.izvori.join(", ") || "nema")}</span></div>`).join("") || `<p class="muted">Nema loše ocenjenih odgovora.</p>`}</div>
@@ -334,6 +350,7 @@ function gapForm(item, g) {
 /* ---------- sources ---------- */
 async function loadSources() {
   const [mine, info] = await Promise.all([api(`/api/izvori?uloga=${role}`), api("/api/info")]);
+  if (window.describeKnown) window.describeKnown(mine);
   $("#izvori-broj").textContent = `${mine.length}/${info.izvori}`;
   $("#izvori-info").textContent = `Ova uloga vidi ${mine.length} od ${info.izvori} izvora. Ostali se ne pretražuju i ne mogu da se pojave u odgovoru.`;
   const groups = {};
