@@ -24,7 +24,7 @@ from . import sources as src
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
-    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'"
 )
 MODEL_PATHS = ("/api/pitaj", "/api/nacrt", "/api/sastanak", "/api/brifing")
 

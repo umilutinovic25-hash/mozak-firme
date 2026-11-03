@@ -474,4 +474,6 @@ async function loadSources(refreshTotal = false) {
   $("#izvori-list").querySelectorAll("button.reviewed").forEach((b) => (b.onclick = () => saveSource(null, b.closest("li").querySelector("form"), true)));
 }
 
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
 init().catch((e) => { document.body.insertAdjacentHTML("afterbegin", `<p class="error boot-error">Server ne radi: ${esc(e.message)}</p>`); });
