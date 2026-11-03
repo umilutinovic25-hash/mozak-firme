@@ -75,7 +75,7 @@ ACTIONS = {
     "/api/pitaj": "pitanje", "/api/brifing": "brifing", "/api/nacrt": "nacrt", "/api/sastanak": "sastanak",
     "/api/izvori": "izvori", "/api/praznine": "praznine", "/api/praznine/eval": "praznine_eval",
     "/api/praznine/odgovor": "odgovor_na_prazninu", "/api/izvestaj": "izvestaj", "/api/osvezi": "osvezi",
-    "/api/info": "info", "/api/pristup": "dnevnik_pristupa",
+    "/api/info": "info", "/api/pristup": "dnevnik_pristupa", "/api/dokument": "dodaj_dokument",
 }
 REASONS = {401: "bez_tokena", 403: "zabranjeno", 404: "ne_postoji", 415: "pogresan_format", 421: "nepoznat_host",
            422: "neispravan_zahtev", 400: "neispravan_zahtev", 503: "zauzeto"}
@@ -136,8 +136,9 @@ class Guard(BaseHTTPMiddleware):
         if origin and origin.split("://", 1)[-1] not in self.hosts:
             return self._deny(403, "Zahtev sa drugog sajta nije dozvoljen")
         if request.method == "POST" and request.url.path.startswith("/api/") and request.url.path != "/api/osvezi":
-            if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
-                return self._deny(415, "Telo zahteva mora biti application/json")
+            expected = "multipart/form-data" if request.url.path == "/api/dokument" else "application/json"
+            if request.headers.get("content-type", "").split(";")[0].strip() != expected:
+                return self._deny(415, f"Telo zahteva mora biti {expected}")
         if self.tokens and request.url.path.startswith("/api/"):
             role = role_for_token(self.tokens, (request.headers.get("authorization") or "").removeprefix("Bearer ").strip() or None)
             if role is None:

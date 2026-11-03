@@ -66,6 +66,21 @@
   </section>
 
   <section id="izvori" class="panel" role="tabpanel" hidden>
+    <form id="upload" class="upload" hidden>
+      <h2>Dodaj dokument</h2>
+      <label>Fajl (PDF, TXT, MD do 10 MB; skenovi idu kroz OCR) <input type="file" name="fajl" accept=".pdf,.txt,.md" required></label>
+      <div class="grid2">
+        <label>Naslov <input name="naslov" required minlength="3" maxlength="120"></label>
+        <label>Vlasnik <input name="vlasnik" required minlength="2" maxlength="80"></label>
+        <label>Proveriti do <input type="date" name="proveriti_do" required></label>
+        <fieldset><legend>Ko sme da vidi</legend>
+          <label><input type="checkbox" name="p" value="uprava" checked disabled> Uprava</label>
+          <label><input type="checkbox" name="p" value="kancelarija" checked> Kancelarija</label>
+          <label><input type="checkbox" name="p" value="teren"> Teren</label>
+          <label><input type="checkbox" name="spolja"> Sme klijentu</label></fieldset>
+      </div>
+      <div class="row"><span class="muted" id="upload-msg"></span><button type="submit">Dodaj u mozak firme</button></div>
+    </form>
     <p class="muted" id="izvori-info"></p>
     <div id="izvori-list" class="sources"></div>
   </section>

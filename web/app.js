@@ -91,6 +91,7 @@ function setRole(r) {
   $("#primeri").querySelectorAll("button").forEach((b) => (b.onclick = () => ask(b.textContent)));
   loadSources();
   $("#tab-praznine").hidden = $("#tab-izvestaj").hidden = r !== "uprava";
+  $("#upload").hidden = r === "teren";
   if (r !== "uprava" && (!$("#praznine").hidden || !$("#izvestaj").hidden)) setTab("pitaj");
   if (!$("#brifing").hidden) loadBrief();
   if (!$("#praznine").hidden) loadGaps();
@@ -360,6 +361,27 @@ function gapForm(item, g) {
   item.append(f);
   f.tekst.focus();
 }
+
+/* ---------- upload ---------- */
+$("#upload").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target, msg = $("#upload-msg"), btn = $("button[type=submit]", f);
+  const fd = new FormData();
+  fd.append("fajl", f.fajl.files[0]);
+  ["naslov", "vlasnik", "proveriti_do"].forEach((k) => fd.append(k, f[k].value));
+  fd.append("pristup", ["uprava", ...[...f.querySelectorAll('input[name="p"]:checked:not(:disabled)')].map((i) => i.value)].join(","));
+  fd.append("spolja", f.spolja.checked ? "true" : "false");
+  fd.append("uloga", role);
+  btn.disabled = true; msg.textContent = "Čitam fajl…";
+  try {
+    const r = await fetch("/api/dokument", authed({ method: "POST", body: fd }));
+    const j = await r.json();
+    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `Greška ${r.status}`);
+    msg.textContent = `Dodato: ${j.strana} ${j.strana % 10 >= 2 && j.strana % 10 <= 4 && (j.strana % 100 < 12 || j.strana % 100 > 14) ? "strane" : "strana"}${j.ocr_strana ? `, ${j.ocr_strana} preko OCR-a` : ""}.`;
+    f.reset(); loadSources(true);
+  } catch (err) { msg.textContent = err.message; }
+  finally { btn.disabled = false; }
+};
 
 /* ---------- weekly report ---------- */
 async function loadReport() {

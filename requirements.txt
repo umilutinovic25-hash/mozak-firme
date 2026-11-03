@@ -4,3 +4,6 @@ httpx
 numpy
 pytest
 mcp
+pypdf
+python-multipart
+ocrmac; sys_platform == "darwin"

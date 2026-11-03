@@ -564,3 +564,22 @@ def test_access_log_records_allowed_and_refused_with_closed_fields(brain, tmp_pa
     assert "TAJNA-RECENICA" not in str(rows)
     c.get("/api/izvori", params={"uloga": "gost\n{\"akcija\":\"lazno\"}"})
     assert all(r["uloga"] in (None, "teren", "kancelarija", "uprava") for r in c.get("/api/pristup", params={"uloga": "uprava"}).json())
+
+
+# ---- document upload --------------------------------------------------------------
+def test_upload_document_becomes_owned_searchable_source(brain, tmp_path, corpus):
+    c = TestClient(make_app(brain, gaps.QuestionLog(str(tmp_path / "l.jsonl"))))
+    form = {"naslov": "Pravilnik o kontejnerima", "vlasnik": "Jelena Pavlović", "proveriti_do": "2027-11-01",
+            "pristup": "teren", "uloga": "kancelarija"}
+    files = {"fajl": ("kontejneri.txt", "Kontejner za šut poručuje Jelena Pavlović kod firme Eko Zemun.".encode(), "text/plain")}
+    r = c.post("/api/dokument", data=form, files=files)
+    assert r.status_code == 200, r.text
+    names = {s["naziv"] for s in brain.visible_sources("teren")}
+    assert "Pravilnik o kontejnerima" in names
+    assert any(s["naziv"] == "Pravilnik o kontejnerima" for s in brain.visible_sources("uprava"))  # office can't hide it
+    assert os.path.exists(os.path.join(corpus, "originali", r.json()["fajl"][:-3] + ".txt"))
+    assert c.post("/api/dokument", data={**form, "uloga": "teren"}, files=files).status_code == 403
+    assert c.post("/api/dokument", data=form, files={"fajl": ("x.exe", b"MZ", "application/octet-stream")}).status_code == 415
+    assert c.post("/api/dokument", json={"naslov": "x"}).status_code == 415  # json body refused at the guard
+    big = {"fajl": ("big.txt", b"a" * (10 * 1024 * 1024 + 1), "text/plain")}
+    assert c.post("/api/dokument", data=form, files=big).status_code == 413

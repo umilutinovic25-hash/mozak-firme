@@ -5,7 +5,7 @@ import json
 import os
 from datetime import date
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -14,9 +14,12 @@ from . import briefing, drafts, gaps, meetings, report
 from . import security
 from . import sources as src
 from .core import Brain, BrainRag, OllamaJson
+from app.extract import ExtractionError, extract_pages  # DocuMind (PDF + OCR fallback)
 from app.providers import make_providers  # DocuMind
 from app.stores import NumpyStore
 
+UPLOAD_TYPES = (".pdf", ".txt", ".md")
+UPLOAD_MAX = 10 * 1024 * 1024
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORPUS = os.getenv("MOZAK_CORPUS", os.path.join(ROOT, "corpus"))
 DATA = os.getenv("MOZAK_DATA", os.path.join(ROOT, "data"))
@@ -172,6 +175,33 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     def pristup(request: Request, uloga: str | None = None):
         management_only(request, uloga)
         return audit.tail()
+
+    @app.post("/api/dokument")
+    async def dokument(request: Request, fajl: UploadFile = File(...), naslov: str = Form(..., min_length=3, max_length=120),
+                       pristup: str = Form("uprava,kancelarija,teren"), vlasnik: str = Form(..., min_length=2, max_length=80),
+                       proveriti_do: str = Form(..., pattern=r"^\d{4}-\d{2}-\d{2}$"), spolja: bool = Form(False),
+                       uloga: str | None = Form(None)):
+        role = role_or_400(request, uloga)
+        if role not in ("uprava", "kancelarija"):
+            raise HTTPException(403, "Dokumente dodaju uprava i kancelarija")
+        name = fajl.filename or "dokument"
+        if not name.lower().endswith(UPLOAD_TYPES):
+            raise HTTPException(415, f"Dozvoljeni formati: {', '.join(UPLOAD_TYPES)}")
+        data = await fajl.read(UPLOAD_MAX + 1)
+        if len(data) > UPLOAD_MAX:
+            raise HTTPException(413, f"Fajl je veći od {UPLOAD_MAX // 1024 // 1024} MB")
+        try:
+            pages, ocr_pages = extract_pages(name, data)
+        except ExtractionError as e:
+            raise HTTPException(422, str(e))
+        if not any(p.strip() for p in pages):
+            raise HTTPException(422, "U fajlu nema teksta")
+        roles = [r.strip() for r in pristup.split(",")]
+        if role == "kancelarija":
+            roles = [r for r in roles if r != "uprava"] + ["uprava"]  # office cannot hide a document from management
+        path = meetings.write_document(brain.corpus_dir, naslov, pages, roles, vlasnik, proveriti_do, (name, data), today(), spolja)
+        doc_id = brain.add(src.load_markdown(path, "dokument"))
+        return {"doc_id": doc_id, "fajl": os.path.basename(path), "strana": len(pages), "ocr_strana": ocr_pages}
 
     @app.post("/api/osvezi")
     def osvezi(request: Request, uloga: str | None = None):

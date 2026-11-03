@@ -149,3 +149,30 @@ def write_faq(corpus_dir: str, title: str, text: str, pristup: list[str], owner:
             f"vlasnik: {clean(owner)}\nproveriti_do: {review.isoformat()}\n---\n# {clean(title)}\n\n{text.strip()}\n"
         )
     return path
+
+
+def write_document(corpus_dir: str, title: str, pages: list[str], pristup: list[str], owner: str, review: str,
+                   original: tuple[str, bytes] | None, today: date, public: bool = False) -> str:
+    """An uploaded file becomes a normal corpus document (extracted text + front matter); the original
+    file is kept next to it in originali/."""
+    roles = [r for r in pristup if r in src.ROLES] or ["uprava"]
+    folder = os.path.join(corpus_dir, "dokumenti")
+    os.makedirs(folder, exist_ok=True)
+    base = _slug(title)
+    path, n = os.path.join(folder, base + ".md"), 2
+    while os.path.exists(path):
+        path, n = os.path.join(folder, f"{base}-{n}.md"), n + 1
+    clean = lambda v: " ".join(str(v).split())
+    head = (f"---\nnaslov: {clean(title)}\npristup: {', '.join(roles)}\ndatum: {today.isoformat()}\n"
+            f"vlasnik: {clean(owner)}\nproveriti_do: {clean(review)}\n" + ("spolja: da\n" if public else "") + "---\n")
+    body = "\n\n".join(p.strip() for p in pages if p.strip())
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(head + f"# {clean(title)}\n\n{body}\n")
+    if original:
+        name, data = original
+        ext = os.path.splitext(name)[1].lower()
+        odir = os.path.join(corpus_dir, "originali")
+        os.makedirs(odir, exist_ok=True)
+        with open(os.path.join(odir, os.path.basename(path)[:-3] + ext), "wb") as f:
+            f.write(data)
+    return path
