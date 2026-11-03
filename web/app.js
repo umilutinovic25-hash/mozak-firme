@@ -202,6 +202,9 @@ function renderAnswer(el, text, done, q) {
       <summary><span class="n">[${s.n}]</span><span class="t">${esc(TIP[s.tip] || s.tip || "")}</span><span>${esc(s.doc)}</span>${s.datum ? `<span class="d">${esc(s.datum)}</span>` : ""}${s.zastarelo ? `<span class="t stale">zastarelo</span>` : ""}</summary>
       <p>${highlight(s.text, s.istaknuto)}</p>
     </details>`).join("");
+  if ((done.ko_zna || []).length) {
+    el.insertAdjacentHTML("beforeend", `<p class="who">Ko zna više: ${done.ko_zna.map((p) => `<strong>${esc(p.ime)}</strong> <span>(${esc(p.zasto)})</span>`).join(", ")}</p>`);
+  }
   el.append(srcs);
   feedback(el, done.pitanje_id);
   el.querySelectorAll(".cite").forEach((b) => (b.onclick = () => {

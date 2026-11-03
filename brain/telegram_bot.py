@@ -40,6 +40,8 @@ def format_answer(text: str, done: dict) -> str:
         shown = [s for s in srcs if s["n"] in cited] or srcs[:2]
         lines.append("")
         lines += [f"[{s['n']}] {s['doc']}" + (f" ({s['datum']})" if s.get("datum") else "") + (" ⚠️ zastarelo" if s.get("zastarelo") else "") for s in shown]
+        if done.get("ko_zna"):
+            lines.append("Ko zna više: " + ", ".join(p["ime"] for p in done["ko_zna"]))
         for n in done.get("noviji_izvori", []):
             lines.append(f"⚠️ Postoji noviji izvor: {n['doc']}. Proveri da li menja odgovor.")
     return "\n".join(lines)[:MAX_LEN]

@@ -137,6 +137,38 @@ class Brain:
                 self.rag.entity_stems = entity_stems(loaded)
         return self.stats()
 
+    def people(self) -> set[str]:
+        """Full names of people the corpus knows (CRM roles, mail senders/recipients, attendees, owners)."""
+        names = set()
+        for s in self.meta.values():
+            if s.tip == "crm":
+                p = s.extra["projekat"]
+                names |= {p["poslovodja"], *[t["odgovoran"] for t in p.get("zadaci", [])]}
+            elif s.tip == "mejl":
+                names |= {s.extra["mejl"]["od"].split("<")[0].strip(), s.extra["mejl"]["za"]}
+            elif s.tip == "kalendar":
+                names |= set(s.extra["dogadjaj"]["ucesnici"])
+            if s.extra.get("vlasnik"):
+                names.add(s.extra["vlasnik"])
+        return {n for n in names if len(n.split()) == 2 and n[0].isupper()}
+
+    def who_knows(self, sources: list[dict], cited: set[int], asker_hint: str = "") -> list[dict]:
+        """Up to two people to ask: owner of a cited document first, then people named in cited sources."""
+        score: dict[str, float] = {}
+        why: dict[str, str] = {}
+        names = self.people()
+        for s in sources:
+            weight = 1.0 if s["n"] in cited else 0.3
+            if s.get("vlasnik") and s["n"] in cited:
+                score[s["vlasnik"]] = score.get(s["vlasnik"], 0) + 3
+                why.setdefault(s["vlasnik"], f"vlasnik dokumenta „{s['doc']}“")
+            for n in names:
+                if n in s["text"] or n.split()[0] + " " + n.split()[1][:-1] in s["text"]:  # "Jeleni Pavlović"
+                    score[n] = score.get(n, 0) + weight
+                    why.setdefault(n, f"pominje se u „{s['doc']}“")
+        ranked = sorted(score, key=lambda n: -score[n])
+        return [{"ime": n, "zasto": why[n]} for n in ranked if score[n] >= 1][:2]
+
     def add(self, s: src.Source) -> str:
         if s.pristup != ["uprava"]:
             s.pages = [src.mask_pii(p) for p in s.pages]  # same rule for sources added at runtime
@@ -204,3 +236,4 @@ class Brain:
                 claim = " ".join(seg for seg in re.split(r"(?<=[.!?])\s+", answer) if f"[{s['n']}]" in seg or re.search(rf"\[[\d,\s]*\b{s['n']}\b[\d,\s]*\]", seg))
                 s["istaknuto"] = supporting_span(claim, s["text"])
         payload["zastareli_izvori"] = [s["n"] for s in payload["sources"] if s.get("zastarelo") and s["n"] in cited]
+        payload["ko_zna"] = self.who_knows(payload["sources"], cited) if payload.get("answered") else []

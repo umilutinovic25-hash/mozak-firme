@@ -210,3 +210,5 @@ main { max-width: 900px; margin: 0 auto; padding: 24px; }
 .src-edit { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px; color: var(--muted); }
 .src-edit label { display: flex; gap: 5px; align-items: center; }
 .sources .ghost.small { padding: 3px 10px; font-size: 12px; }
+.who { margin: 10px 0 0; font-size: 13px; }
+.who span { color: var(--muted); }

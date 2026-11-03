@@ -653,3 +653,17 @@ def test_personal_ids_masked_unless_management_only(brain, corpus):
     assert "0101990710123" in " ".join(private)  # management-only record keeps the original
     added = brain.add(load_markdown(os.path.join(d, "radnik.md"), "dokument"))
     assert all("0101990710123" not in c.text for c in brain.rag.store.all_chunks() if c.doc_id == added)
+
+
+def test_who_knows_prefers_document_owner(brain):
+    class Says(CiteMarker):
+        def stream(self, prompt):
+            for tok in super().stream(prompt):
+                yield tok.replace("Odgovor iz izvora", "Trebovanje se šalje Jeleni Pavlović 3 radna dana pre potrebe")
+
+    brain.rag.llm = Says("šalje trebovanje")
+    *_, (_, done) = list(brain.ask("Kome šaljem trebovanje i koliko ranije?", "teren", today=DAY))
+    names = [p["ime"] for p in done["ko_zna"]]
+    assert names and names[0] == "Jelena Pavlović" and len(names) <= 2
+    assert "vlasnik dokumenta" in done["ko_zna"][0]["zasto"]
+    assert "Marko Kovač" in brain.people() and all(len(n.split()) == 2 for n in brain.people())
