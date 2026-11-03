@@ -138,6 +138,8 @@ class Brain:
         return self.stats()
 
     def add(self, s: src.Source) -> str:
+        if s.pristup != ["uprava"]:
+            s.pages = [src.mask_pii(p) for p in s.pages]  # same rule for sources added at runtime
         with self._lock:
             doc_id = self.rag.ingest(s.name, s.pages)["doc_id"]
             self.meta[doc_id] = s

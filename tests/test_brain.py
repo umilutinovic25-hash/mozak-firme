@@ -633,3 +633,23 @@ def test_eval_traffic_not_logged_as_employee_questions(brain, tmp_path):
     assert c.get("/api/pristup", params={"uloga": "uprava"}).json()[-1]["akcija"] == "eval_pitanje"
     c.post("/api/pitaj", json={"pitanje": "Koliko iznosi dnevnica?", "uloga": "teren"})
     assert len(log.rows()) == 1
+
+
+# ---- personal data ------------------------------------------------------------------
+def test_personal_ids_masked_unless_management_only(brain, corpus):
+    from brain.sources import load_markdown, mask_pii
+
+    assert mask_pii("JMBG 0101990710123, račun 160-0000012345678-90, tel 064 221 9087") == \
+        "JMBG [JMBG uklonjen], račun [račun uklonjen], tel 064 221 9087"
+    d = os.path.join(corpus, "dokumenti")
+    open(os.path.join(d, "radnik.md"), "w", encoding="utf-8").write(
+        "---\nnaslov: Podaci o radniku\npristup: uprava, teren\n---\nRadnik Petar, JMBG 0101990710123, račun 160-0000012345678-90.")
+    open(os.path.join(d, "kadrovska.md"), "w", encoding="utf-8").write(
+        "---\nnaslov: Kadrovska evidencija\npristup: uprava\n---\nRadnik Petar, JMBG 0101990710123.")
+    brain.load()
+    shared = [c.text for c in brain.rag.store.all_chunks() if c.doc == "Podaci o radniku"]
+    private = [c.text for c in brain.rag.store.all_chunks() if c.doc == "Kadrovska evidencija"]
+    assert shared and "0101990710123" not in " ".join(shared) and "160-0000012345678-90" not in " ".join(shared)
+    assert "0101990710123" in " ".join(private)  # management-only record keeps the original
+    added = brain.add(load_markdown(os.path.join(d, "radnik.md"), "dokument"))
+    assert all("0101990710123" not in c.text for c in brain.rag.store.all_chunks() if c.doc_id == added)

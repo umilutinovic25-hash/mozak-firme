@@ -23,6 +23,22 @@ class Source:
     extra: dict = field(default_factory=dict)
 
 
+import re as _re
+
+# Personal identifiers that no role besides management needs. Business phone numbers stay.
+_PII = [  # order matters: an account number contains 13 digits that would look like a JMBG
+    (_re.compile(r"(?<!\d)\d{3}-\d{6,13}-\d{2}(?!\d)"), "[račun uklonjen]"),
+    (_re.compile(r"\bRS\d{2}(?:\s?\d{4}){4}\s?\d{2}\b"), "[IBAN uklonjen]"),
+    (_re.compile(r"(?<!\d)\d{13}(?!\d)"), "[JMBG uklonjen]"),
+]
+
+
+def mask_pii(text: str) -> str:
+    for pattern, label in _PII:
+        text = pattern.sub(label, text)
+    return text
+
+
 def fold(s: str) -> str:
     """Lowercase, đ->dj, strip diacritics: 'Surčinu' and 'surcinu' match."""
     s = unicodedata.normalize("NFKD", s.lower().replace("đ", "dj"))
@@ -91,6 +107,14 @@ def project_text(p: dict) -> str:
 
 
 def load_corpus(root: str) -> list[Source]:
+    out = _load_corpus(root)
+    for s in out:
+        if s.pristup != ["uprava"]:  # anything a non-management role can retrieve is masked at ingest
+            s.pages = [mask_pii(p) for p in s.pages]
+    return out
+
+
+def _load_corpus(root: str) -> list[Source]:
     out: list[Source] = []
     for sub, tip in (("dokumenti", "dokument"), ("sastanci", "sastanak")):
         d = os.path.join(root, sub)
