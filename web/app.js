@@ -56,13 +56,17 @@ function setRole(r) {
   $("#primeri").innerHTML = PRIMERI[r].map((p) => `<button type="button">${esc(p)}</button>`).join("");
   $("#primeri").querySelectorAll("button").forEach((b) => (b.onclick = () => ask(b.textContent)));
   loadSources();
+  $("#tab-praznine").hidden = r !== "uprava";
+  if (r !== "uprava" && !$("#praznine").hidden) setTab("pitaj");
   if (!$("#brifing").hidden) loadBrief();
+  if (!$("#praznine").hidden) loadGaps();
 }
 
 function setTab(t) {
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
   document.querySelectorAll(".panel").forEach((p) => (p.hidden = p.id !== t));
   if (t === "brifing") loadBrief();
+  if (t === "praznine") loadGaps();
   if (t === "pitaj") $("#q").focus();
 }
 
@@ -103,10 +107,33 @@ async function ask(q) {
   }
 }
 
+function feedback(el, qid) {
+  if (!qid) return;
+  const box = document.createElement("div");
+  box.className = "rate";
+  box.innerHTML = `<span>Da li je odgovor koristan?</span>
+    <button type="button" data-v="1" aria-label="Koristan">👍</button>
+    <button type="button" data-v="-1" aria-label="Nije koristan">👎</button>`;
+  box.querySelectorAll("button").forEach((b) => (b.onclick = async () => {
+    const v = +b.dataset.v;
+    let komentar = null;
+    if (v === -1) {
+      box.innerHTML = `<input aria-label="Šta nije u redu" placeholder="Šta nije u redu? (nije obavezno)" maxlength="500"><button type="button">Pošalji</button>`;
+      await new Promise((ok) => { $("button", box).onclick = ok; $("input", box).onkeydown = (e) => e.key === "Enter" && ok(); $("input", box).focus(); });
+      komentar = $("input", box).value.trim() || null;
+    }
+    try {
+      await api(`/api/ocena/${qid}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ocena: v, komentar }) });
+      box.innerHTML = `<span>${v === 1 ? "Hvala!" : "Hvala, uprava će to videti u praznina u znanju."}</span>`;
+    } catch (err) { box.innerHTML = `<span class="error">${esc(err.message)}</span>`; }
+  }));
+  el.append(box);
+}
+
 function renderAnswer(el, text, done, q) {
   if (!done.answered) {
     el.classList.add("refused");
-    $(".text", el).textContent = text + " Tvoja uloga možda nema pristup tom podatku, ili ga firma nigde nije zapisala.";
+    $(".text", el).textContent = text + " Tvoja uloga možda nema pristup tom podatku, ili ga firma nigde nije zapisala. Pitanje je zabeleženo da bi uprava videla šta fali.";
     return;
   }
   history = [...history, { q, a: text }].slice(-3);
@@ -131,6 +158,7 @@ function renderAnswer(el, text, done, q) {
       <p>${esc(s.text)}</p>
     </details>`).join("");
   el.append(srcs);
+  feedback(el, done.pitanje_id);
   el.querySelectorAll(".cite").forEach((b) => (b.onclick = () => {
     const d = srcs.querySelector(`.src[data-n="${b.dataset.n}"]`);
     if (!d) return;
@@ -192,6 +220,60 @@ $("#meet").onsubmit = async (e) => {
     btn.disabled = false; btn.textContent = "Napravi zapisnik i zavedi";
   }
 };
+
+/* ---------- knowledge gaps ---------- */
+async function loadGaps() {
+  const box = $("#praznine-body");
+  try {
+    const r = await api("/api/praznine?uloga=uprava");
+    const pct = r.ukupno ? Math.round((100 * r.odgovoreno) / r.ukupno) : 0;
+    box.innerHTML = `
+      <div class="stats">
+        <div><strong>${r.ukupno}</strong><span>pitanja</span></div>
+        <div><strong>${pct}%</strong><span>odgovoreno iz izvora</span></div>
+        <div><strong>${r.pozitivno} / ${r.negativno}</strong><span>👍 / 👎</span></div>
+        <div><strong>~${r.procena_sati} h</strong><span>ušteđeno (procena: ${r.minuta_po_pitanju} min po odgovorenom pitanju)</span></div>
+      </div>
+      <h2>Pitanja na koja firma nema zapisan odgovor</h2>
+      <div class="list">${r.praznine.map((g, i) => `
+        <div class="item gap"><span class="tag ${g.broj > 1 ? "kasni" : "sutra"}">${g.broj}×</span><span>${esc(g.pitanje)}</span>
+          <span class="meta">Pitali: ${esc(g.uloge.join(", "))} · poslednji put ${esc(g.poslednje.slice(0, 10))}${g.varijante.length > 1 ? " · i kao: " + g.varijante.filter((v) => v !== g.pitanje).map(esc).join(" / ") : ""}</span>
+          <button type="button" class="ghost small" data-i="${i}">Napiši odgovor</button></div>`).join("") || `<p class="muted">Nema otvorenih praznina.</p>`}</div>
+      <h2>Odgovori ocenjeni sa 👎</h2>
+      <div class="list">${r.losi_odgovori.map((b) => `
+        <div class="item"><span class="when">${esc(b.vreme.slice(5, 10).split("-").reverse().join(".") + ".")}</span><span>${esc(b.pitanje)}</span>
+          <span class="meta">${esc(b.uloga)}${b.komentar ? " · „" + esc(b.komentar) + "“" : ""} · izvori: ${esc(b.izvori.join(", ") || "nema")}</span></div>`).join("") || `<p class="muted">Nema loše ocenjenih odgovora.</p>`}</div>
+      <p class="muted small-print"><a href="/api/praznine/eval?uloga=uprava" download="kandidati-za-eval.json">Preuzmi kao slučajeve za evaluaciju</a></p>`;
+    box.querySelectorAll("button[data-i]").forEach((b) => (b.onclick = () => gapForm(b.closest(".item"), r.praznine[+b.dataset.i])));
+  } catch (err) {
+    box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+  }
+}
+
+function gapForm(item, g) {
+  if (item.querySelector("form")) return;
+  const f = document.createElement("form");
+  f.className = "gap-form";
+  f.innerHTML = `
+    <label>Naslov <input name="naslov" required minlength="3" maxlength="120" value="${esc(g.pitanje.replace(/\?$/, ""))}"></label>
+    <label>Odgovor <textarea name="tekst" rows="4" required minlength="10"></textarea></label>
+    <fieldset><legend>Ko sme da vidi</legend>
+      <label><input type="checkbox" name="p" value="uprava" checked disabled> Uprava</label>
+      <label><input type="checkbox" name="p" value="kancelarija" checked> Kancelarija</label>
+      <label><input type="checkbox" name="p" value="teren" checked> Teren</label></fieldset>
+    <div class="row"><button type="submit">Sačuvaj kao dokument</button></div>`;
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const pristup = ["uprava", ...[...f.querySelectorAll('input[name="p"]:checked:not(:disabled)')].map((i) => i.value)];
+    try {
+      await api("/api/praznine/odgovor?uloga=uprava", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: g.ids, naslov: f.naslov.value, tekst: f.tekst.value, pristup }) });
+      loadGaps(); loadSources();
+    } catch (err) { f.insertAdjacentHTML("beforeend", `<p class="error">${esc(err.message)}</p>`); }
+  };
+  item.append(f);
+  f.tekst.focus();
+}
 
 /* ---------- sources ---------- */
 async function loadSources() {

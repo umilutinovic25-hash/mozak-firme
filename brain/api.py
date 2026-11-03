@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import briefing, meetings
+from . import briefing, gaps, meetings
 from . import sources as src
 from .core import Brain, BrainRag, OllamaJson
 from app.providers import make_providers  # DocuMind
@@ -44,7 +44,21 @@ class Sastanak(BaseModel):
     datum: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
-def create_app(brain: Brain | None = None) -> FastAPI:
+class Ocena(BaseModel):
+    ocena: int = Field(ge=-1, le=1)
+    komentar: str | None = Field(default=None, max_length=500)
+
+
+class OdgovorNaPrazninu(BaseModel):
+    ids: list[str] = Field(min_length=1)
+    naslov: str = Field(min_length=3, max_length=120)
+    tekst: str = Field(min_length=10, max_length=5000)
+    pristup: list[str] = ["uprava", "kancelarija", "teren"]
+    vlasnik: str = Field(default="Marko Kovač", max_length=80)
+
+
+def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None) -> FastAPI:
+    log = log or gaps.QuestionLog(os.path.join(DATA, "pitanja.jsonl"))
     if brain is None:
         emb, llm = make_providers()
         brain = Brain(BrainRag(emb, llm, store=NumpyStore(DATA)), CORPUS, OllamaJson())
@@ -72,6 +86,8 @@ def create_app(brain: Brain | None = None) -> FastAPI:
         def sse():
             try:
                 for kind, payload in brain.ask(p.pitanje, role, [t.model_dump() for t in p.istorija], today=today()):
+                    if kind == "done":
+                        payload["pitanje_id"] = log.record(p.pitanje, role, payload["answered"], [s["doc"] for s in payload["sources"]])
                     yield f"event: {kind}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
             except Exception as e:  # model/embedding outage reaches the UI instead of a dead stream
                 yield f"event: error\ndata: {json.dumps(str(e), ensure_ascii=False)}\n\n"
@@ -88,6 +104,34 @@ def create_app(brain: Brain | None = None) -> FastAPI:
             return meetings.file_meeting(brain, s.transkript, s.pristup, today(), s.datum)
         except meetings.MeetingError as e:
             raise HTTPException(422, str(e))
+
+    @app.post("/api/ocena/{qid}")
+    def ocena(qid: str, o: Ocena):
+        if o.ocena == 0 or not log.rate(qid, o.ocena, o.komentar):
+            raise HTTPException(404, "Pitanje ne postoji")
+        return {"ok": True}
+
+    def management_only(uloga: str):
+        # Demo-level check (the role comes from the client). A real deployment takes the role from login.
+        if role_or_400(uloga) != "uprava":
+            raise HTTPException(403, "Praznine u znanju vidi samo uprava")
+
+    @app.get("/api/praznine")
+    def praznine(uloga: str):
+        management_only(uloga)
+        return gaps.report(log)
+
+    @app.get("/api/praznine/eval")
+    def praznine_eval(uloga: str):
+        management_only(uloga)
+        return gaps.as_eval_cases(log)
+
+    @app.post("/api/praznine/odgovor")
+    def praznina_odgovor(o: OdgovorNaPrazninu, uloga: str):
+        management_only(uloga)
+        path = meetings.write_faq(brain.corpus_dir, o.naslov, o.tekst, o.pristup, o.vlasnik, today())
+        doc_id = brain.add(src.load_markdown(path, "dokument"))
+        return {"doc_id": doc_id, "fajl": os.path.basename(path), "zatvoreno": log.close(o.ids)}
 
     @app.post("/api/osvezi")
     def osvezi():

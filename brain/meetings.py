@@ -132,3 +132,22 @@ def file_meeting(brain: Brain, transcript: str, pristup: list[str], today: date,
         f.write(to_markdown(note, datum, roles, projekat, prisutni))
     doc_id = brain.add(src.load_markdown(path, "sastanak"))
     return {**note, "projekat": projekat, "pristup": roles, "datum": datum, "fajl": os.path.basename(path), "doc_id": doc_id}
+
+
+def write_faq(corpus_dir: str, title: str, text: str, pristup: list[str], owner: str, today: date) -> str:
+    """A written answer to a knowledge gap becomes a normal owned document with a review date."""
+    roles = [r for r in pristup if r in src.ROLES] or ["uprava"]
+    folder = os.path.join(corpus_dir, "dokumenti")
+    os.makedirs(folder, exist_ok=True)
+    base = "faq-" + _slug(title)
+    path, n = os.path.join(folder, base + ".md"), 2
+    while os.path.exists(path):
+        path, n = os.path.join(folder, f"{base}-{n}.md"), n + 1
+    review = today.replace(year=today.year + 1) if not (today.month == 2 and today.day == 29) else today + timedelta(days=365)
+    clean = lambda v: " ".join(str(v).split())  # front matter is one line per key
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(
+            f"---\nnaslov: {clean(title)}\npristup: {', '.join(roles)}\ndatum: {today.isoformat()}\n"
+            f"vlasnik: {clean(owner)}\nproveriti_do: {review.isoformat()}\n---\n# {clean(title)}\n\n{text.strip()}\n"
+        )
+    return path

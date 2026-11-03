@@ -25,6 +25,7 @@
   <button role="tab" data-tab="brifing" aria-selected="false">Brifing za danas</button>
   <button role="tab" data-tab="sastanak" aria-selected="false">Zavedi sastanak</button>
   <button role="tab" data-tab="izvori" aria-selected="false">Izvori <span id="izvori-broj" class="count"></span></button>
+  <button role="tab" data-tab="praznine" aria-selected="false" id="tab-praznine" hidden>Praznine u znanju</button>
 </nav>
 
 <main>
@@ -66,6 +67,9 @@
   <section id="izvori" class="panel" role="tabpanel" hidden>
     <p class="muted" id="izvori-info"></p>
     <div id="izvori-list" class="sources"></div>
+  </section>
+  <section id="praznine" class="panel" role="tabpanel" hidden>
+    <div id="praznine-body"><p class="muted">Učitavam…</p></div>
   </section>
 </main>
 <script src="app.js"></script>

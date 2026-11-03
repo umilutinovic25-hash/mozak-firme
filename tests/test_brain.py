@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from brain import briefing, meetings
+from brain import briefing, gaps, meetings
 from brain.api import create_app
 from brain.sources import load_corpus, parse_front_matter
 from conftest import FakeJson
@@ -150,8 +150,8 @@ def test_meeting_errors_are_explicit(brain):
 
 
 # ---- API ----------------------------------------------------------------
-def test_api_end_to_end(brain):
-    c = TestClient(create_app(brain))
+def test_api_end_to_end(brain, tmp_path):
+    c = TestClient(create_app(brain, gaps.QuestionLog(str(tmp_path / "log.jsonl"))))
     assert c.get("/api/info").json()["izvori"] == brain.stats()["izvori"]
     assert c.get("/api/izvori", params={"uloga": "gost"}).status_code == 400
     assert c.get("/api/brifing", params={"uloga": "kancelarija"}).json()["uloga"] == "kancelarija"
@@ -224,3 +224,58 @@ def test_stale_document_flagged(brain):
     assert stale and all("Cenovnik" in s["doc"] and s["vlasnik"] == "Jelena Pavlović" for s in stale)
     *_, (_, fresh) = list(brain.ask("Ko odobrava nabavku preko 500.000?", "teren", today=DAY))
     assert not fresh["zastareli_izvori"]
+
+
+# ---- knowledge gaps --------------------------------------------------------
+def test_gap_clustering_groups_rephrasings():
+    rows = [
+        {"id": "1", "vreme": "2026-11-01T08:00", "uloga": "teren", "pitanje": "Koji je PIB firme?"},
+        {"id": "2", "vreme": "2026-11-02T08:00", "uloga": "kancelarija", "pitanje": "PIB firme?"},
+        {"id": "3", "vreme": "2026-11-03T08:00", "uloga": "teren", "pitanje": "Koliko dana unapred se naručuje pumpa za beton?"},
+        {"id": "4", "vreme": "2026-11-03T09:00", "uloga": "teren", "pitanje": "Kada treba poručiti pumpu za beton?"},
+        {"id": "5", "vreme": "2026-11-03T10:00", "uloga": "teren", "pitanje": "Gde se baca šut i ko plaća kontejner?"},
+    ]
+    g = {frozenset(x["ids"]) for x in gaps.cluster(rows)}
+    assert g == {frozenset({"1", "2"}), frozenset({"3", "4"}), frozenset({"5"})}
+
+
+def test_gap_loop_through_api(brain, tmp_path):
+    log = gaps.QuestionLog(str(tmp_path / "log.jsonl"))
+    c = TestClient(create_app(brain, log))
+    brain.rag.llm = CiteMarker("ne postoji nigde")  # model abstains -> unanswered
+    for q in ("Koji je PIB firme?", "PIB firme?"):
+        r = c.post("/api/pitaj", json={"pitanje": q, "uloga": "teren"})
+        assert '"pitanje_id"' in r.text
+    assert c.get("/api/praznine", params={"uloga": "teren"}).status_code == 403
+    rep = c.get("/api/praznine", params={"uloga": "uprava"}).json()
+    assert rep["ukupno"] == 2 and rep["odgovoreno"] == 0 and rep["praznine"][0]["broj"] == 2
+    ids = rep["praznine"][0]["ids"]
+    r = c.post("/api/praznine/odgovor", params={"uloga": "uprava"},
+               json={"ids": ids, "naslov": "Podaci o firmi", "tekst": "PIB firme Kovač Gradnja je 104512339.", "pristup": ["uprava", "teren"]})
+    assert r.status_code == 200 and r.json()["zatvoreno"] == 2
+    assert c.get("/api/praznine", params={"uloga": "uprava"}).json()["praznine"] == []
+    assert any(s["naziv"] == "Podaci o firmi" for s in brain.visible_sources("teren"))
+    assert len(c.get("/api/praznine/eval", params={"uloga": "uprava"}).json()) == 2
+
+
+def test_rating_and_disliked_answers(brain, tmp_path):
+    log = gaps.QuestionLog(str(tmp_path / "log.jsonl"))
+    qid = log.record("Koliko je dnevnica?", "teren", True, ["Godišnji odmori"])
+    other = log.record("Ko odobrava nabavku?", "teren", True, ["Procedura nabavke"])
+    c = TestClient(create_app(brain, log))
+    assert c.post(f"/api/ocena/{qid}", json={"ocena": -1, "komentar": "Stari iznos"}).status_code == 200
+    assert c.post(f"/api/ocena/{other}", json={"ocena": 1}).status_code == 200
+    assert c.post("/api/ocena/nema", json={"ocena": 1}).status_code == 404
+    assert c.post(f"/api/ocena/{qid}", json={"ocena": 0}).status_code == 404
+    rep = gaps.report(log)
+    assert (rep["pozitivno"], rep["negativno"]) == (1, 1)
+    assert rep["losi_odgovori"][0]["komentar"] == "Stari iznos"
+    assert rep["procena_sati"] == round(2 * gaps.MINUTES_SAVED / 60, 1)
+
+
+def test_faq_front_matter_cannot_be_broken_by_title(tmp_path):
+    from brain.sources import load_markdown
+
+    path = meetings.write_faq(str(tmp_path), "Naslov\npristup: teren", "Tekst odgovora.", ["teren", "gost"], "Ana", DAY)
+    s = load_markdown(path, "dokument")
+    assert s.pristup == ["teren"] and s.extra["proveriti_do"] == "2027-11-04" and "pristup" in s.name

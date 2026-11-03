@@ -105,6 +105,26 @@ main { max-width: 900px; margin: 0 auto; padding: 24px; }
 .note ul { margin: 0; padding-left: 20px; }
 .note .saved { margin-top: 14px; font-size: 13px; color: var(--ok); }
 
+/* rating + gaps */
+.rate { margin-top: 12px; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.rate button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 2px 10px; cursor: pointer; }
+.rate input { flex: 1; min-width: 180px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: var(--surface); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.stats div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.stats strong { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 12px; color: var(--muted); }
+#praznine h2 { font-size: 15px; margin: 26px 0 10px; }
+.item.gap .ghost.small { grid-column: 2; justify-self: start; padding: 4px 10px; font-size: 13px; margin-top: 4px; }
+.gap-form { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.gap-form label { display: grid; gap: 4px; font-size: 13px; }
+.gap-form input:not([type]), .gap-form textarea { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg); }
+.gap-form fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; gap: 14px; flex-wrap: wrap; }
+.gap-form fieldset label { display: flex; }
+.gap-form .row { display: flex; justify-content: flex-end; }
+.gap-form button[type="submit"] { border: 0; background: var(--accent); color: #fff; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+.small-print { font-size: 13px; margin-top: 18px; }
+.small-print a { color: var(--accent); }
+
 /* sources */
 .sources { display: grid; gap: 20px; }
 .sources h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; }
@@ -119,6 +139,6 @@ main { max-width: 900px; margin: 0 auto; padding: 24px; }
   .role { order: 3; width: 100%; justify-content: space-between; }
   .role button { flex: 1; padding: 6px 8px; font-size: 14px; }
   .item { grid-template-columns: 1fr; }
-  .item .meta, .link { grid-column: 1; }
+  .item .meta, .link, .item.gap .ghost.small { grid-column: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .src.flash { animation: none; } }
