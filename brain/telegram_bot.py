@@ -14,7 +14,7 @@ from typing import Callable
 
 import httpx
 
-from . import briefing, gaps
+from . import briefing, gaps, report
 from . import sources as src
 from .core import Brain
 
@@ -72,6 +72,10 @@ class Bot:
             return [(chat, f"Uloga: {src.ROLE_LABELS[role]}. {HELP}")]
         if text.startswith("/brifing"):
             return [(chat, format_brief(briefing.build(self.brain, role, self.today())))]
+        if text.startswith("/izvestaj"):
+            if role != "uprava":
+                return [(chat, "Nedeljni izveštaj vidi samo uprava.")]
+            return [(chat, report.to_markdown(report.weekly(self.brain, self.log, self.today()))[:MAX_LEN])]
         if text.startswith("/"):
             return [(chat, HELP)]
         tokens, done = [], {}

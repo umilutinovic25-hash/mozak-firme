@@ -90,10 +90,11 @@ function setRole(r) {
   $("#primeri").innerHTML = PRIMERI[r].map((p) => `<button type="button">${esc(p)}</button>`).join("");
   $("#primeri").querySelectorAll("button").forEach((b) => (b.onclick = () => ask(b.textContent)));
   loadSources();
-  $("#tab-praznine").hidden = r !== "uprava";
-  if (r !== "uprava" && !$("#praznine").hidden) setTab("pitaj");
+  $("#tab-praznine").hidden = $("#tab-izvestaj").hidden = r !== "uprava";
+  if (r !== "uprava" && (!$("#praznine").hidden || !$("#izvestaj").hidden)) setTab("pitaj");
   if (!$("#brifing").hidden) loadBrief();
   if (!$("#praznine").hidden) loadGaps();
+  if (!$("#izvestaj").hidden) loadReport();
 }
 
 function setTab(t) {
@@ -101,6 +102,7 @@ function setTab(t) {
   document.querySelectorAll(".panel").forEach((p) => (p.hidden = p.id !== t));
   if (t === "brifing") loadBrief();
   if (t === "praznine") loadGaps();
+  if (t === "izvestaj") loadReport();
   if (t === "pitaj") $("#q").focus();
 }
 
@@ -228,6 +230,9 @@ async function loadBrief() {
       <div class="list">${b.dogadjaji.map((e) => `
         <div class="item"><span class="when">${day(e.datum)} ${esc(e.od)}</span><span>${esc(e.naslov)}</span>
           <span class="meta">${esc(e.mesto)} · ${esc(e.ucesnici.join(", "))}</span></div>`).join("") || `<p class="muted">Nema događaja.</p>`}</div>
+      ${b.zastareli_dokumenti.length ? `<h2>Dokumenti kojima je istekao rok provere</h2>
+      <div class="list">${b.zastareli_dokumenti.map((d) => `<div class="item"><span class="tag kasni">provera</span><span>${esc(d.naziv)}</span>
+        <span class="meta">rok provere ${esc(d.proveriti_do)} · vlasnik ${esc(d.vlasnik || "nije određen")}</span></div>`).join("")}</div>` : ""}
       <h2>Mejlovi koji čekaju odgovor</h2>
       <div class="list">${b.mejlovi.map((m) => `
         <div class="item"><span class="when">${esc(m.datum.slice(5, 10).split("-").reverse().join(".") + ".")}</span><span><strong>${esc(m.naslov)}</strong> · ${esc(m.od.split("<")[0])}</span>
@@ -354,6 +359,38 @@ function gapForm(item, g) {
   };
   item.append(f);
   f.tekst.focus();
+}
+
+/* ---------- weekly report ---------- */
+async function loadReport() {
+  const box = $("#izvestaj-body");
+  try {
+    const r = await api("/api/izvestaj?uloga=uprava");
+    const roles = Object.entries(r.po_ulozi).map(([k, v]) => `${esc(k)} ${v}`).join(", ");
+    box.innerHTML = `
+      <div class="report-head"><h2>Nedelja ${esc(r.od)} – ${esc(r.do)}</h2><button type="button" class="ghost small" id="report-md">Preuzmi kao Markdown</button></div>
+      <div class="stats">
+        <div><strong>${r.pitanja}</strong><span>pitanja${roles ? ` (${roles})` : ""}</span></div>
+        <div><strong>${r.odgovoreno}</strong><span>odgovoreno iz izvora</span></div>
+        <div><strong>${r.korisno}</strong><span>korisnih</span></div>
+        <div><strong>${r.nekorisno}</strong><span>nekorisnih</span></div>
+        <div><strong>~${r.procena_sati} h</strong><span>ušteđeno (procena: ${r.minuta_po_pitanju} min po odgovoru)</span></div>
+      </div>
+      <h2>Kasni</h2>
+      <div class="list">${r.kasni.map((t) => `<div class="item"><span class="tag kasni">kasni</span><span>${esc(t.opis)}</span><span class="meta">${esc(t.projekat)} · ${esc(t.odgovoran)} · rok ${esc(t.rok)}</span></div>`).join("") || `<p class="muted">Ništa ne kasni.</p>`}</div>
+      <h2>Šta ljudi pitaju, a nigde nije zapisano</h2>
+      <div class="list">${r.otvorene_praznine.map((g) => `<div class="item"><span class="tag ${g.broj > 1 ? "kasni" : "sutra"}">${g.broj}×</span><span>${esc(g.pitanje)}</span><span class="meta">${esc(g.uloge.join(", "))}</span></div>`).join("") || `<p class="muted">Nema otvorenih praznina.</p>`}</div>
+      <h2>Dokumenti za proveru</h2>
+      <div class="list">${r.zastareli_dokumenti.map((d) => `<div class="item"><span class="tag kasni">provera</span><span>${esc(d.naziv)}</span><span class="meta">rok ${esc(d.proveriti_do)} · ${esc(d.vlasnik || "bez vlasnika")}</span></div>`).join("") || `<p class="muted">Svi dokumenti su provereni.</p>`}</div>`;
+    $("#report-md").onclick = async () => {
+      const res = await fetch("/api/izvestaj?uloga=uprava&format=md", authed());
+      const url = URL.createObjectURL(await res.blob());
+      const a = Object.assign(document.createElement("a"), { href: url, download: `izvestaj-${r.do}.md` });
+      a.click(); URL.revokeObjectURL(url);
+    };
+  } catch (err) {
+    box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+  }
 }
 
 /* ---------- sources ---------- */

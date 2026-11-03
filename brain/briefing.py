@@ -40,9 +40,15 @@ def collect(brain: Brain, role: str, today: date) -> dict:
         for t in tasks
         if m.get("projekat") and m["projekat"] == t["projekat"] and _related(m, t)
     ]
+    stale = sorted(
+        ({"naziv": s.name, "vlasnik": s.extra.get("vlasnik"), "proveriti_do": s.extra.get("proveriti_do")}
+         for s in visible if s.tip == "dokument" and s.extra.get("proveriti_do") and s.extra["proveriti_do"] < d0),
+        key=lambda x: x["proveriti_do"],
+    )
     return {
         "datum": d0,
         "uloga": role,
+        "zastareli_dokumenti": stale,
         "dogadjaji": events,
         "zadaci": tasks,
         "mejlovi": [{k: m[k] for k in ("id", "datum", "od", "naslov", "telo", "projekat")} for m in mails],

@@ -6,11 +6,11 @@ import os
 from datetime import date
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import briefing, drafts, gaps, meetings
+from . import briefing, drafts, gaps, meetings, report
 from . import security
 from . import sources as src
 from .core import Brain, BrainRag, OllamaJson
@@ -156,6 +156,15 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         cases = gaps.cases_from_closed_gap(log, o.ids, o.naslov.strip(), o.tekst)
         added = gaps.append_cases(eval_path, cases)
         return {"doc_id": doc_id, "fajl": os.path.basename(path), "zatvoreno": log.close(o.ids), "eval_slucajeva": added}
+
+    @app.get("/api/izvestaj")
+    def izvestaj(request: Request, uloga: str | None = None, format: str = "json"):
+        management_only(request, uloga)
+        r = report.weekly(brain, log, today())
+        if format == "md":
+            return PlainTextResponse(report.to_markdown(r), media_type="text/markdown; charset=utf-8",
+                                     headers={"Content-Disposition": f'attachment; filename="izvestaj-{r["do"]}.md"'})
+        return r
 
     @app.post("/api/osvezi")
     def osvezi(request: Request, uloga: str | None = None):

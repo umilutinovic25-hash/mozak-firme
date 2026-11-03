@@ -9,7 +9,7 @@ import os
 
 from mcp.server.mcpserver import MCPServer
 
-from . import briefing, drafts, gaps
+from . import briefing, drafts, gaps, report
 from . import sources as src
 from .api import CORPUS, DATA, today
 from .core import Brain, BrainRag, OllamaJson
@@ -82,6 +82,10 @@ if ROLE == "uprava":
     @server.tool(description="Pitanja na koja firma nema zapisan odgovor i loše ocenjeni odgovori (samo uprava).")
     def praznine() -> dict:
         return gaps.report(_log)
+
+    @server.tool(description="Nedeljni izveštaj vlasniku u Markdown-u: šta kasni, šta se pitalo, praznine, dokumenti za proveru (samo uprava).")
+    def nedeljni_izvestaj() -> str:
+        return report.to_markdown(report.weekly(brain(), _log, today()))
 
 
 if __name__ == "__main__":

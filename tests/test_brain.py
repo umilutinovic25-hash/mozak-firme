@@ -512,3 +512,38 @@ def test_closed_gap_becomes_regression_cases(tmp_path):
     assert cases[0]["izvor"] == "Podaci o firmi" and set(cases[0]["sadrzi"]) == {"104512339", "20541278"}
     path = str(tmp_path / "eval.json")
     assert gaps.append_cases(path, cases) == 2 and gaps.append_cases(path, cases) == 0  # no duplicates
+
+
+# ---- weekly report / stale reminders ---------------------------------------------
+from brain import report  # noqa: E402
+
+
+def test_brief_lists_stale_documents_for_roles_that_see_them(brain):
+    b = briefing.build(brain, "kancelarija", DAY)
+    assert [d["naziv"] for d in b["zastareli_dokumenti"]] == ["Cenovnik radova 2026"]
+    assert briefing.build(brain, "teren", DAY)["zastareli_dokumenti"] == []  # price list is office-only
+
+
+def test_weekly_report(brain, tmp_path):
+    log = gaps.QuestionLog(str(tmp_path / "l.jsonl"))
+    log.record("Koji je PIB firme?", "teren", False, [], when="2026-11-02T08:00")
+    log.record("PIB firme?", "kancelarija", False, [], when="2026-11-03T08:00")
+    q = log.record("Koliko iznosi dnevnica?", "teren", True, ["x"], when="2026-11-03T09:00")
+    log.rate(q, 1)
+    log.record("Stara stvar", "teren", True, [], when="2026-10-01T08:00")  # outside the week
+    r = report.weekly(brain, log, DAY)
+    assert (r["pitanja"], r["odgovoreno"], r["korisno"]) == (3, 1, 1)
+    assert r["otvorene_praznine"][0]["broj"] == 2 and any("privremenu situaciju" in t["opis"] for t in r["kasni"])
+    md = report.to_markdown(r)
+    assert md.startswith("# Nedeljni izveštaj") and "Cenovnik radova 2026" in md and "PIB" in md
+    c = TestClient(make_app(brain, log))
+    assert c.get("/api/izvestaj", params={"uloga": "teren"}).status_code == 403
+    m = c.get("/api/izvestaj", params={"uloga": "uprava", "format": "md"})
+    assert m.status_code == 200 and "attachment" in m.headers["content-disposition"]
+
+
+def test_bot_report_only_for_management(brain, tmp_path):
+    log = gaps.QuestionLog(str(tmp_path / "l.jsonl"))
+    bot = tg.Bot(brain, {1: "teren", 2: "uprava"}, log, lambda: DAY)
+    assert "samo uprava" in bot.handle(_msg(1, "/izvestaj"))[0][1]
+    assert bot.handle(_msg(2, "/izvestaj"))[0][1].startswith("# Nedeljni izveštaj")
