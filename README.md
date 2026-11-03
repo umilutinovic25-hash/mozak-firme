@@ -11,9 +11,17 @@ Demo radi za izmišljenu građevinsku firmu **Kovač Gradnja d.o.o.** (Zemun, 26
 - **Brifing za danas:** zadaci koji kasne, današnji i sutrašnji rokovi, kalendar i mejlovi bez odgovora. Mejl i zadatak o istoj stvari se spajaju u jedan prioritet.
 - **Nacrt odgovora na mejl:** svaka rečenica je označena kao potvrđena, nepotvrđena, bez izvora ili „dopuni“. Za spoljnog primaoca model vidi samo dokumente označene sa `spolja: da` i osnovne podatke projekta. Ništa se ne šalje automatski.
 - **Zavedi sastanak:** nalepiš transkript i model napravi rezime, odluke i zadatke sa punim imenima i rokovima. Pravila zatim nađu projekat u CRM-u, a zapisnik se čuva i odmah može da se pretražuje.
+- **Ko zna više:** uz odgovor do dve osobe koje treba pitati (vlasnik citiranog dokumenta, ljudi iz izvora).
+- **Nedeljni izveštaj (uprava):** šta kasni, šta se pitalo, praznine, dokumenti za proveru, procena ušteđenog vremena; Markdown za preuzimanje, `/izvestaj` u botu, MCP alat. Brifing ističe dokumente kojima je prošao rok provere.
+- **Dodavanje dokumenata:** PDF/TXT/MD (skenovi kroz OCR) sa vlasnikom, rokom provere i pristupom; kancelarija ne može da sakrije dokument od uprave. Uprava menja pristup i označava dokumente kao proverene.
+- **Zadaci iz zapisnika u CRM:** tek posle klika „Dodaj u CRM“, samo u projekat koji uloga vidi.
+- **Lični podaci:** JMBG, brojevi računa i IBAN se maskiraju pri učitavanju u svemu što vidi neko osim uprave.
+- **Dnevnik pristupa:** zatvoren skup polja (vreme, uloga, akcija, ishod, razlog), dozvoljeni i odbijeni zahtevi; bez teksta pitanja i tokena.
+- **PWA:** instalira se na telefon; kešira se samo ljuska aplikacije, nikad odgovori ni dokumenti.
 - **Praznine u znanju (uprava):** pitanja bez odgovora, grupisana po značenju, i odgovori ocenjeni kao nekorisni. Odgovor koji uprava napiše postaje dokument sa vlasnikom i datumom provere. Sve se može izvesti kao slučajevi za evaluaciju.
 - **MCP server:** `MOZAK_ULOGA=kancelarija .venv/bin/python -m brain.mcp_server`. Ulogu određuje onaj ko pokreće server, a ne model.
-- **Telegram bot za teren:** `TELEGRAM_TOKEN=… MOZAK_TELEGRAM_KORISNICI="chat_id:teren,…" .venv/bin/python -m brain.telegram_bot`. Nepoznat chat dobija samo svoj ID.
+- **Telegram bot za teren:** `TELEGRAM_TOKEN=… MOZAK_TELEGRAM_KORISNICI="chat_id:teren,…" .venv/bin/python -m brain.telegram_bot`. Nepoznat chat dobija samo svoj ID. Jutarnji brifing stiže sam u `MOZAK_BRIFING_VREME` (07:00); `/bez_brifinga`, `/brifing`, `/izvestaj` (uprava).
+- **Instalacija kod klijenta:** `docs/INSTALACIJA.md`, `scripts/build_image.sh`, `docker-compose.yml`, provera korpusa `scripts/proveri_korpus.py`.
 
 ## Pokretanje
 ```bash
@@ -39,8 +47,9 @@ DocuMind se očekuje u `~/documind`; druga lokacija se zadaje sa `DOCUMIND_PATH`
 Host allow-list, odbijanje tuđeg Origin-a i ne-JSON POST zahteva pre ijednog poziva modelu, tokeni koji vezuju ulogu, ograničenje istovremenih poziva, CSP (`script-src 'self'`, bez inline koda) i ugašena API dokumentacija. Testovi dokazuju da odbijeni zahtevi ne pozivaju model i da zlonameran mejl ne može da proširi ulogu ni izvore. To je dokaz kontrole izvršavanja, a ne otpornosti modela na ubrizgavanje.
 
 ## Provere
-- `.venv/bin/python -m pytest -q`: 44 testa bez modela i mreže.
-- `.venv/bin/python eval/run.py`: 30 pitanja na pravom modelu (tabele, opšte naspram projekta, ljudi, svežina, 8 pitanja koja uloga ne sme da zna ili firma nema). Sa gemma3:4b: 30/30 u tri uzastopna pokretanja (pre opšteg prioriteta 29/30); jedno spašeno upozorenjem o novijem izvoru; provera citata ne označava nijedan tačan odgovor (0/22).
+- `.venv/bin/python -m pytest -q`: 57 testova bez modela i mreže.
+- `.venv/bin/python eval/nacrti_i_zapisnici.py`: nacrti (0 curenja internih podataka spoljnim primaocima, 90% rečenica potvrđeno) i zapisnik (projekat i 2/2 zadatka). Zahtevi evaluacije šalju `X-Mozak-Eval: 1` i ne upisuju se kao pitanja zaposlenih.
+- `.venv/bin/python eval/run.py`: 36 pitanja (+ slučajevi nastali iz zatvorenih praznina u `data/eval-iz-dnevnika.json`); poslednje: 34/36, padaju dva svakodnevna pitanja gde gemma3:4b loše zaključuje (raspon 50.000–500.000, bolovanje). Ranije 30 na pravom modelu (tabele, opšte naspram projekta, ljudi, svežina, 8 pitanja koja uloga ne sme da zna ili firma nema). Sa gemma3:4b: 30/30 u tri uzastopna pokretanja (pre opšteg prioriteta 29/30); jedno spašeno upozorenjem o novijem izvoru; provera citata ne označava nijedan tačan odgovor (0/22).
 - `NODE_PATH=<folder sa playwright> node scripts/mobile-check.mjs <izlaz>`: širina telefona, bez horizontalnog skrola.
 
 ## Poznata ograničenja (gemma3:4b)
