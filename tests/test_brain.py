@@ -337,3 +337,34 @@ def test_draft_sentence_verdicts():
     assert v["Zahtev sam već poslao."] == "bez_izvora"
     assert v["[DOPUNITI: rok]."] == "dopuniti"
     assert v["Poštovana gospođo Ristić,"] == "uctivost"
+
+
+# ---- telegram bot -------------------------------------------------------------
+from brain import telegram_bot as tg  # noqa: E402
+
+
+def _msg(chat, text):
+    return {"update_id": 1, "message": {"chat": {"id": chat}, "text": text}}
+
+
+def test_bot_users_parsed_strictly():
+    assert tg.parse_users("123:teren, -45:uprava, 9:gost, x:teren, 7") == {123: "teren", -45: "uprava"}
+
+
+def test_bot_unknown_chat_gets_only_its_id(brain, tmp_path):
+    bot = tg.Bot(brain, {1: "teren"}, gaps.QuestionLog(str(tmp_path / "l.jsonl")), lambda: DAY)
+    [(chat, reply)] = bot.handle(_msg(555, "Koja je neto plata poslovođe?"))
+    assert chat == 555 and "555" in reply and "175" not in reply and "Platni" not in reply
+    assert bot.log.rows() == []
+
+
+def test_bot_answers_with_role_and_logs(brain, tmp_path):
+    brain.rag.llm = CiteMarker("Dnevnica za rad van Beograda")
+    bot = tg.Bot(brain, {1: "teren"}, gaps.QuestionLog(str(tmp_path / "l.jsonl")), lambda: DAY)
+    [(_, reply)] = bot.handle(_msg(1, "Koliko iznosi dnevnica van Beograda?"))
+    assert "Godišnji odmori" in reply
+    assert bot.log.rows()[0]["uloga"] == "teren"
+    [(_, brief)] = bot.handle(_msg(1, "/brifing"))
+    assert brief.startswith("Brifing za 2026-11-04") and "Banka" not in brief
+    assert "Teren" in bot.handle(_msg(1, "/start"))[0][1]
+    assert bot.handle({"update_id": 2, "edited_message": {}}) == []
