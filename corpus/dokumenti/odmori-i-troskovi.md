@@ -2,6 +2,8 @@
 naslov: Godišnji odmori, bolovanja i putni troškovi
 pristup: uprava, kancelarija, teren
 datum: 2026-01-15
+vlasnik: Milena Stojanović
+proveriti_do: 2027-01-15
 ---
 # Godišnji odmori, bolovanja i putni troškovi
 

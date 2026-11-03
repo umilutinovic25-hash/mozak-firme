@@ -7,6 +7,7 @@ import os
 from dataclasses import dataclass, field
 
 ROLES = ("uprava", "kancelarija", "teren")
+TIP_LABELS = {"dokument": "Dokument", "mejl": "Mejl", "kalendar": "Kalendar", "crm": "CRM", "sastanak": "Sastanak"}
 ROLE_LABELS = {"uprava": "Uprava", "kancelarija": "Kancelarija", "teren": "Teren"}
 
 
@@ -47,7 +48,7 @@ def load_markdown(path: str, tip: str) -> Source:
     title = meta.get("naslov") or os.path.splitext(os.path.basename(path))[0]
     if tip == "sastanak" and meta.get("datum"):
         title = f"Sastanak: {title} ({meta['datum']})"
-    return Source(title, [body], tip, _roles(meta.get("pristup", "uprava")), meta.get("datum"), meta.get("projekat") or None, {"fajl": os.path.basename(path)})
+    return Source(title, [body], tip, _roles(meta.get("pristup", "uprava")), meta.get("datum"), meta.get("projekat") or None, {"fajl": os.path.basename(path), "vlasnik": meta.get("vlasnik"), "proveriti_do": meta.get("proveriti_do")})
 
 
 def mail_text(m: dict) -> str:
@@ -91,7 +92,7 @@ def load_corpus(root: str) -> list[Source]:
     for e in _json(root, "kalendar.json", []):
         out.append(Source(f"Kalendar: {e['naslov']} ({e['datum']})", [event_text(e)], "kalendar", _roles(e["pristup"]), e["datum"], e.get("projekat"), {"dogadjaj": e}))
     for p in _json(root, "crm.json", {}).get("projekti", []):
-        out.append(Source(f"CRM {p['sifra']}: {p['naziv']}", [project_text(p)], "crm", _roles(p["pristup"]), None, p["sifra"], {"projekat": p}))
+        out.append(Source(f"CRM {p['sifra']}: {p['naziv']}", [project_text(p)], "crm", _roles(p["pristup"]), p.get("azurirano"), p["sifra"], {"projekat": p}))
     return out
 
 

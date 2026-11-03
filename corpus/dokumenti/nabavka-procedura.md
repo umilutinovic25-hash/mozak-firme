@@ -2,6 +2,8 @@
 naslov: Procedura nabavke materijala i usluga
 pristup: uprava, kancelarija, teren
 datum: 2026-02-01
+vlasnik: Jelena Pavlović
+proveriti_do: 2027-02-01
 ---
 # Procedura nabavke
 

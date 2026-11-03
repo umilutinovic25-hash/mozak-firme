@@ -2,6 +2,8 @@
 naslov: Vodič za nove zaposlene
 pristup: uprava, kancelarija, teren
 datum: 2026-03-10
+vlasnik: Milena Stojanović
+proveriti_do: 2027-03-10
 ---
 # Dobro došli u Kovač Gradnju
 

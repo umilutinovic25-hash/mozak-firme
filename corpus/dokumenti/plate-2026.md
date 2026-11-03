@@ -2,6 +2,8 @@
 naslov: Platni razredi 2026 (poverljivo)
 pristup: uprava
 datum: 2026-01-10
+vlasnik: Marko Kovač
+proveriti_do: 2027-02-01
 ---
 # Platni razredi 2026 (poverljivo, samo uprava)
 

@@ -182,3 +182,45 @@ def test_meeting_bad_deadline_dropped_and_names_completed(brain):
     brain.json_llm = FakeJson(note)
     out = meetings.file_meeting(brain, TRANSCRIPT, ["uprava"], DAY)
     assert out["zadaci"] == [{"ko": "Stefan Ilić", "sta": "Skela", "rok": None}, {"ko": "Dragan Mitić", "sta": "Kontejner", "rok": None}]
+
+
+# ---- freshness ------------------------------------------------------------
+class CiteMarker:
+    """Test LLM: cites whichever source in the prompt contains `marker`."""
+
+    def __init__(self, marker):
+        self.marker, self.prompt = marker, ""
+
+    def stream(self, prompt):
+        import re
+
+        self.prompt = prompt
+        sources = prompt.split("IZVORI:", 1)[1].split("PITANJE:", 1)[0]
+        for n, body in re.findall(r"^\[(\d+)\] (.*?)(?=^\[\d+\] |\Z)", sources, re.M | re.S):
+            if self.marker in body:
+                yield f"Odgovor iz izvora [{n}]."
+                return
+        yield "NEMA_ODGOVORA"
+
+
+def test_model_sees_source_type_and_date(brain):
+    brain.rag.llm = CiteMarker("Betoniranje ploče 4. sprata planira")
+    list(brain.ask("Kada je betoniranje ploče 4. sprata P-101?", "teren", today=DAY))
+    p = brain.rag.llm.prompt
+    assert "(Sastanak, 2026-10-28)" in p and "važi NOVIJI izvor" in p
+
+
+def test_newer_uncited_mail_flagged_against_older_meeting(brain):
+    brain.rag.llm = CiteMarker("Betoniranje ploče 4. sprata planira")  # cites the 28.10. meeting
+    *_, (_, done) = list(brain.ask("Kada je betoniranje ploče 4. sprata, kran pomeren?", "teren", k=6, today=DAY))
+    notes = done["noviji_izvori"]
+    assert any(n["datum"] == "2026-11-03" and "Kran" in n["doc"] for n in notes), done["sources"]
+
+
+def test_stale_document_flagged(brain):
+    brain.rag.llm = CiteMarker("Hidroizolacija ravnog krova")
+    *_, (_, done) = list(brain.ask("Cenovnik radova: hidroizolacija ravnog krova cena po m²?", "kancelarija", k=8, today=DAY))
+    stale = [s for s in done["sources"] if s["n"] in done["zastareli_izvori"]]
+    assert stale and all("Cenovnik" in s["doc"] and s["vlasnik"] == "Jelena Pavlović" for s in stale)
+    *_, (_, fresh) = list(brain.ask("Ko odobrava nabavku preko 500.000?", "teren", today=DAY))
+    assert not fresh["zastareli_izvori"]

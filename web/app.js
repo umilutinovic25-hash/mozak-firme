@@ -117,11 +117,17 @@ function renderAnswer(el, text, done, q) {
   $(".text", el).innerHTML = html;
   const ok = v.checked > 0 && !v.unsupported && !(v.invalid_citations || []).length;
   el.insertAdjacentHTML("beforeend", `<span class="badge ${ok ? "ok" : "warn"}">${ok ? "Citati provereni u izvorima" : "Neki citat nije potvrđen, proveri izvor"}</span>`);
+  (done.noviji_izvori || []).forEach((n) => el.insertAdjacentHTML("beforeend",
+    `<p class="fresh">Postoji noviji izvor: <button type="button" class="cite" data-n="${n.n}">${n.n}</button> ${esc(n.doc)}. Proveri da li menja odgovor.</p>`));
+  if ((done.zastareli_izvori || []).length) {
+    const s0 = done.sources.find((s) => s.n === done.zastareli_izvori[0]);
+    el.insertAdjacentHTML("beforeend", `<p class="fresh">Izvor „${esc(s0.doc)}“ je trebalo proveriti do ${esc(s0.proveriti_do)}${s0.vlasnik ? ` (vlasnik: ${esc(s0.vlasnik)})` : ""}. Podatak je možda zastareo.</p>`);
+  }
   const srcs = document.createElement("div");
   srcs.className = "srcs";
   srcs.innerHTML = done.sources.map((s) => `
     <details class="src" data-n="${s.n}">
-      <summary><span class="n">[${s.n}]</span><span class="t">${esc(TIP[s.tip] || s.tip || "")}</span><span>${esc(s.doc)}</span></summary>
+      <summary><span class="n">[${s.n}]</span><span class="t">${esc(TIP[s.tip] || s.tip || "")}</span><span>${esc(s.doc)}</span>${s.datum ? `<span class="d">${esc(s.datum)}</span>` : ""}${s.zastarelo ? `<span class="t stale">zastarelo</span>` : ""}</summary>
       <p>${esc(s.text)}</p>
     </details>`).join("");
   el.append(srcs);

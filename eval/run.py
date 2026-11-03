@@ -48,14 +48,19 @@ def main():
         else:
             src_ok = any(c["izvor"].lower() in d.lower() for d in cited)
             fact_ok = all(w.lower() in answer.lower() for w in c["sadrzi"])
-            ok = bool(done.get("answered")) and src_ok and fact_ok
-            why = "" if ok else ("nije odgovorio" if not done.get("answered") else ("pogrešan izvor" if not src_ok else "nema činjenice"))
+            stale_ok = bool(done.get("zastareli_izvori")) == bool(c.get("zastarelo"))
+            # the answer may state the old fact if the UI flags the newer source next to it
+            warned = c.get("ili_upozorenje") and any(c["ili_upozorenje"] in n["doc"] for n in done.get("noviji_izvori", []))
+            src_ok = src_ok or bool(warned)
+            fact_ok = fact_ok or bool(warned)
+            ok = bool(done.get("answered")) and src_ok and fact_ok and stale_ok
+            why = "" if ok else ("nije odgovorio" if not done.get("answered") else ("pogrešan izvor" if not src_ok else ("nema činjenice" if not fact_ok else "oznaka zastarelosti")))
         passed += ok
-        rows.append({**c, "odgovor": answer, "izvori": cited, "ok": ok, "razlog": why, "sekundi": round(time.time() - t0, 1)})
+        rows.append({**c, "odgovor": answer, "izvori": cited, "noviji_izvori": done.get("noviji_izvori", []), "zastareli_izvori": done.get("zastareli_izvori", []), "ok": ok, "uz_upozorenje": bool(c.get("ili_upozorenje")) and ok and not all(w.lower() in answer.lower() for w in c["sadrzi"]), "razlog": why, "sekundi": round(time.time() - t0, 1)})
         print(f"{'OK ' if ok else 'PAD'} [{c['uloga']}] {c['pitanje']} -> {answer[:90]!r} {why}")
-    report = {"prolazi": passed, "ukupno": len(cases), "slucajevi": rows}
+    report = {"prolazi": passed, "od_toga_uz_upozorenje": sum(r.get("uz_upozorenje", False) for r in rows), "ukupno": len(cases), "slucajevi": rows}
     json.dump(report, open(os.path.join(HERE, "rezultat.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    print(f"\n{passed}/{len(cases)}")
+    print(f"\n{passed}/{len(cases)} (uz upozorenje o novijem izvoru: {report['od_toga_uz_upozorenje']})")
 
 
 if __name__ == "__main__":

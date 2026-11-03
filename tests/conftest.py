@@ -5,9 +5,8 @@ import pytest
 
 os.environ["MOZAK_NO_AUTOLOAD"] = "1"
 
-from brain.core import Brain  # noqa: E402
+from brain.core import Brain, BrainRag  # noqa: E402
 from app.providers import EchoLLM, HashEmbedder  # noqa: E402  (DocuMind test doubles)
-from app.rag import Rag  # noqa: E402
 
 CORPUS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "corpus")
 
@@ -32,6 +31,6 @@ def corpus(tmp_path):
 
 @pytest.fixture
 def brain(corpus):
-    b = Brain(Rag(HashEmbedder(), EchoLLM(), min_score=0.0), corpus, FakeJson(fail=True))
+    b = Brain(BrainRag(HashEmbedder(), EchoLLM(), min_score=0.0), corpus, FakeJson(fail=True))
     b.load()
     return b

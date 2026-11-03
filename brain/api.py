@@ -12,9 +12,8 @@ from pydantic import BaseModel, Field
 
 from . import briefing, meetings
 from . import sources as src
-from .core import Brain, OllamaJson
+from .core import Brain, BrainRag, OllamaJson
 from app.providers import make_providers  # DocuMind
-from app.rag import Rag
 from app.stores import NumpyStore
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,7 +47,7 @@ class Sastanak(BaseModel):
 def create_app(brain: Brain | None = None) -> FastAPI:
     if brain is None:
         emb, llm = make_providers()
-        brain = Brain(Rag(emb, llm, store=NumpyStore(DATA)), CORPUS, OllamaJson())
+        brain = Brain(BrainRag(emb, llm, store=NumpyStore(DATA)), CORPUS, OllamaJson())
         brain.load()
     app = FastAPI(title="Mozak firme")
     app.state.brain = brain
@@ -72,7 +71,7 @@ def create_app(brain: Brain | None = None) -> FastAPI:
 
         def sse():
             try:
-                for kind, payload in brain.ask(p.pitanje, role, [t.model_dump() for t in p.istorija]):
+                for kind, payload in brain.ask(p.pitanje, role, [t.model_dump() for t in p.istorija], today=today()):
                     yield f"event: {kind}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
             except Exception as e:  # model/embedding outage reaches the UI instead of a dead stream
                 yield f"event: error\ndata: {json.dumps(str(e), ensure_ascii=False)}\n\n"

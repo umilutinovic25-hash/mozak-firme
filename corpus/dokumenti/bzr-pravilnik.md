@@ -2,6 +2,8 @@
 naslov: Pravilnik o bezbednosti i zdravlju na radu
 pristup: uprava, kancelarija, teren
 datum: 2026-01-15
+vlasnik: Dragan Mitić
+proveriti_do: 2027-01-15
 ---
 # Pravilnik o bezbednosti i zdravlju na radu (BZR)
 

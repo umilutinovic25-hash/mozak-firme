@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
+from datetime import date
 from typing import Iterator, Protocol
 
 import httpx
@@ -35,10 +37,31 @@ class OllamaJson:
         return json.loads(r.json()["response"])
 
 
+class BrainRag(Rag):
+    """DocuMind Rag that tells the model what each source is and how old it is."""
+
+    extra_rules = (
+        "Uz svaki izvor piše njegov tip i datum. Ako se izvori razlikuju o istoj stvari, važi NOVIJI izvor; "
+        "tada u odgovoru kratko navedi i šta kaže stariji izvor.\n"
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.brain_meta: dict = {}
+
+    def source_label(self, hit) -> str:
+        s = self.brain_meta.get(hit.chunk.doc_id)
+        if not s:
+            return ""
+        return f"({src.TIP_LABELS.get(s.tip, s.tip)}{', ' + s.datum if s.datum else ''}) "
+
+
 class Brain:
     def __init__(self, rag: Rag, corpus_dir: str, json_llm: JsonLLM | None = None):
         self.rag, self.corpus_dir, self.json_llm = rag, corpus_dir, json_llm
         self.meta: dict[str, src.Source] = {}  # doc_id -> source
+        if isinstance(rag, BrainRag):
+            rag.brain_meta = self.meta  # same dict object: load() clears it in place
         self._lock = threading.RLock()
 
     # ---- indexing -----------------------------------------------------
@@ -49,7 +72,7 @@ class Brain:
             for d in self.rag.documents():  # sources removed from the corpus disappear from the index
                 if d["doc"] not in known:
                     self.rag.delete(d["doc_id"])
-            self.meta = {}
+            self.meta.clear()
             for s in loaded:
                 self.add(s)
         return self.stats()
@@ -82,14 +105,34 @@ class Brain:
         return sorted(rows, key=lambda r: (r["tip"], r["datum"] or "", r["naziv"]))
 
     # ---- questions ----------------------------------------------------
-    def ask(self, question: str, role: str, history: list[dict] | None = None, k: int = 4) -> Iterator[tuple[str, object]]:
+    def ask(self, question: str, role: str, history: list[dict] | None = None, k: int = 4, today: date | None = None) -> Iterator[tuple[str, object]]:
         ids = self.allowed(role)
+        text = []
         for kind, payload in self.rag.answer(question, k, history, "hybrid", ids or {"__none__"}):
+            if kind == "token":
+                text.append(payload)
             if kind == "done":
-                for s in payload["sources"]:
-                    m = self.meta.get(s["doc_id"])
-                    if m:
-                        s.update(tip=m.tip, datum=m.datum, projekat=m.projekat)
                 # Defense in depth: never show a source the role may not see, even if retrieval misbehaves.
                 payload["sources"] = [s for s in payload["sources"] if s["doc_id"] in ids]
+                self._annotate(payload, "".join(text), today)
             yield kind, payload
+
+    def _annotate(self, payload: dict, answer: str, today: date | None) -> None:
+        """Freshness: stale documents and newer retrieved sources the answer did not cite."""
+        for s in payload["sources"]:
+            m = self.meta.get(s["doc_id"])
+            if m:
+                due = m.extra.get("proveriti_do")
+                s.update(tip=m.tip, datum=m.datum, projekat=m.projekat, vlasnik=m.extra.get("vlasnik"),
+                         zastarelo=bool(today and due and due < today.isoformat()), proveriti_do=due)
+        cited = {int(n) for n in re.findall(r"\[(\d+)\]", answer)}
+        notes = []
+        for c in (s for s in payload["sources"] if s["n"] in cited and s.get("datum")):
+            for o in payload["sources"]:
+                # only dated communication counts as "newer news" (a CRM record updated later is not a correction)
+                newer = o["n"] not in cited and o.get("tip") in ("mejl", "sastanak") and o.get("datum") and o["datum"] > c["datum"]
+                same_topic = (o.get("projekat") and o["projekat"] == c.get("projekat")) or o["doc_id"] == c["doc_id"]
+                if newer and same_topic and o["n"] not in {x["n"] for x in notes}:
+                    notes.append({"n": o["n"], "doc": o["doc"], "datum": o["datum"], "umesto": c["n"]})
+        payload["noviji_izvori"] = notes
+        payload["zastareli_izvori"] = [s["n"] for s in payload["sources"] if s.get("zastarelo") and s["n"] in cited]

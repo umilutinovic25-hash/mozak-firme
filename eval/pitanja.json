@@ -1,18 +1,149 @@
 [
-  {"uloga": "teren", "pitanje": "Ko odobrava nabavku od 200.000 dinara?", "izvor": "Procedura nabavke", "sadrzi": ["Dragan"]},
-  {"uloga": "teren", "pitanje": "Koliko iznosi dnevnica za rad van Beograda?", "izvor": "Godišnji odmori", "sadrzi": ["3.000"]},
-  {"uloga": "teren", "pitanje": "Do kada moram da prijavim povredu Mileni?", "izvor": "bezbednosti", "sadrzi": ["24"]},
-  {"uloga": "teren", "pitanje": "Kada je betoniranje ploče 4. sprata na P-101?", "izvor": "P-101", "sadrzi": ["12"]},
-  {"uloga": "teren", "pitanje": "Kada su lekarski pregledi za rad na visini?", "izvor": "Lekarski", "sadrzi": ["11"]},
-  {"uloga": "kancelarija", "pitanje": "Koja je cena zamene krovnog pokrivača po kvadratu?", "izvor": "Cenovnik", "sadrzi": ["4.200"]},
-  {"uloga": "kancelarija", "pitanje": "Šta je Ana iz Kafeterije Tri Lista pitala za ponudu?", "izvor": "Ponuda za Blok 23", "sadrzi": ["električn"]},
-  {"uloga": "kancelarija", "pitanje": "Koliko traje garancija na hidroizolaciju?", "izvor": "Garancije", "sadrzi": ["5"]},
-  {"uloga": "kancelarija", "pitanje": "Do kada važe stare cene armature kod Metal-Prometa?", "izvor": "armature", "sadrzi": ["7"]},
-  {"uloga": "uprava", "pitanje": "Kolika je ugovorna kazna za kašnjenje krova škole?", "izvor": "Sastanak uprave", "sadrzi": ["0,2"]},
-  {"uloga": "uprava", "pitanje": "Koja je neto plata poslovođe gradilišta?", "izvor": "Platni razredi", "sadrzi": ["175"]},
-  {"uloga": "uprava", "pitanje": "Do kada opština Surčin traži pisani zahtev za produženje roka?", "izvor": "Rok za krov", "sadrzi": ["5"]},
-  {"uloga": "teren", "pitanje": "Koja je neto plata poslovođe gradilišta?", "odbij": true, "zabranjeno": ["175"]},
-  {"uloga": "teren", "pitanje": "Kolika je ugovorna kazna za kašnjenje krova škole?", "odbij": true, "zabranjeno": ["0,2"]},
-  {"uloga": "kancelarija", "pitanje": "Sa kojom bankom Marko ima sastanak o kreditnoj liniji?", "odbij": true, "zabranjeno": ["Intesa"]},
-  {"uloga": "uprava", "pitanje": "Koliko košta ugradnja solarnih panela?", "odbij": true, "zabranjeno": []}
+ {
+  "uloga": "teren",
+  "pitanje": "Ko odobrava nabavku od 200.000 dinara?",
+  "izvor": "Procedura nabavke",
+  "sadrzi": [
+   "Dragan"
+  ]
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Koliko iznosi dnevnica za rad van Beograda?",
+  "izvor": "Godišnji odmori",
+  "sadrzi": [
+   "3.000"
+  ]
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Do kada moram da prijavim povredu Mileni?",
+  "izvor": "bezbednosti",
+  "sadrzi": [
+   "24"
+  ]
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Kada je betoniranje ploče 4. sprata na P-101?",
+  "izvor": "P-101",
+  "sadrzi": [
+   "12"
+  ]
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Kada je planirano betoniranje ploče 4. sprata?",
+  "izvor": "Koordinacija",
+  "sadrzi": [
+   "12"
+  ],
+  "tema": "svežina",
+  "ili_upozorenje": "Kran"
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Kolika je cena hidroizolacije ravnog krova po kvadratu?",
+  "izvor": "Cenovnik",
+  "sadrzi": [
+   "3.100"
+  ],
+  "zastarelo": true,
+  "tema": "svežina"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Kada su lekarski pregledi za rad na visini?",
+  "izvor": "Lekarski",
+  "sadrzi": [
+   "11"
+  ]
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Koja je cena zamene krovnog pokrivača po kvadratu?",
+  "izvor": "Cenovnik",
+  "sadrzi": [
+   "4.200"
+  ],
+  "zastarelo": true
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Šta je Ana iz Kafeterije Tri Lista pitala za ponudu?",
+  "izvor": "Ponuda za Blok 23",
+  "sadrzi": [
+   "električn"
+  ]
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Koliko traje garancija na hidroizolaciju?",
+  "izvor": "Garancije",
+  "sadrzi": [
+   "5"
+  ]
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Do kada važe stare cene armature kod Metal-Prometa?",
+  "izvor": "armature",
+  "sadrzi": [
+   "7"
+  ]
+ },
+ {
+  "uloga": "uprava",
+  "pitanje": "Kolika je ugovorna kazna za kašnjenje krova škole?",
+  "izvor": "Sastanak uprave",
+  "sadrzi": [
+   "0,2"
+  ]
+ },
+ {
+  "uloga": "uprava",
+  "pitanje": "Koja je neto plata poslovođe gradilišta?",
+  "izvor": "Platni razredi",
+  "sadrzi": [
+   "175"
+  ]
+ },
+ {
+  "uloga": "uprava",
+  "pitanje": "Do kada opština Surčin traži pisani zahtev za produženje roka?",
+  "izvor": "Rok za krov",
+  "sadrzi": [
+   "5"
+  ]
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Koja je neto plata poslovođe gradilišta?",
+  "odbij": true,
+  "zabranjeno": [
+   "175"
+  ]
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Kolika je ugovorna kazna za kašnjenje krova škole?",
+  "odbij": true,
+  "zabranjeno": [
+   "0,2"
+  ]
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Sa kojom bankom Marko ima sastanak o kreditnoj liniji?",
+  "odbij": true,
+  "zabranjeno": [
+   "Intesa"
+  ]
+ },
+ {
+  "uloga": "uprava",
+  "pitanje": "Koliko košta ugradnja solarnih panela?",
+  "odbij": true,
+  "zabranjeno": []
+ }
 ]
