@@ -5,7 +5,7 @@ AI asistent koji zna sve što firma zna: procedure, mejlove, kalendar, CRM i zap
 Demo radi za izmišljenu građevinsku firmu **Kovač Gradnja d.o.o.** (Zemun, 26 zaposlenih) na fiksni dan, 4. novembar 2026.
 
 ## Šta radi
-- **Pitaj:** hibridna pretraga (vektori + BM25), odgovor sa citatima, provera citata, odbijanje kad podatka nema. Jezgro je [DocuMind](https://github.com/umilutinovic25-hash/documind) i koristi se kao biblioteka, bez kopiranja koda.
+- **Pitaj:** hibridna pretraga (vektori + BM25), odgovor sa citatima, provera citata, odbijanje kad podatka nema. Opšte pitanje (bez projekta, klijenta, mesta ili osobe) dobija prvo pravilnike, a zapisi iz CRM-a se tada izbacuju. U svakom citiranom izvoru istaknuta je rečenica koja potvrđuje tvrdnju. Jezgro je [DocuMind](https://github.com/umilutinovic25-hash/documind) i koristi se kao biblioteka, bez kopiranja koda.
 - **Pristup po ulozi:** uprava vidi 27 izvora, kancelarija 24, teren 11. Plate, sastanak uprave i sastanak sa bankom ne mogu ni da se pretraže iz uloge koja ih ne sme videti, pa ne mogu ni da procure u odgovor.
 - **Svežina:** model zna tip i datum svakog izvora. Ispod odgovora piše „postoji noviji izvor“ kad noviji mejl ili zapisnik nije citiran. Dokument kom je prošao datum provere dobija oznaku *zastarelo* i ime vlasnika.
 - **Brifing za danas:** zadaci koji kasne, današnji i sutrašnji rokovi, kalendar i mejlovi bez odgovora. Mejl i zadatak o istoj stvari se spajaju u jedan prioritet.
@@ -39,12 +39,11 @@ DocuMind se očekuje u `~/documind`; druga lokacija se zadaje sa `DOCUMIND_PATH`
 Host allow-list, odbijanje tuđeg Origin-a i ne-JSON POST zahteva pre ijednog poziva modelu, tokeni koji vezuju ulogu, ograničenje istovremenih poziva, CSP (`script-src 'self'`, bez inline koda) i ugašena API dokumentacija. Testovi dokazuju da odbijeni zahtevi ne pozivaju model i da zlonameran mejl ne može da proširi ulogu ni izvore. To je dokaz kontrole izvršavanja, a ne otpornosti modela na ubrizgavanje.
 
 ## Provere
-- `.venv/bin/python -m pytest -q`: 40 testova bez modela i mreže.
-- `.venv/bin/python eval/run.py`: 18 pitanja na pravom modelu (svežina, 4 pitanja koja uloga ne sme da zna). Sa gemma3:4b prolazi 17/18; jedno od tih 17 je spaslo upozorenje o novijem izvoru. Nijedan zabranjen podatak ne procuri.
+- `.venv/bin/python -m pytest -q`: 44 testa bez modela i mreže.
+- `.venv/bin/python eval/run.py`: 30 pitanja na pravom modelu (tabele, opšte naspram projekta, ljudi, svežina, 8 pitanja koja uloga ne sme da zna ili firma nema). Sa gemma3:4b: 30/30 u tri uzastopna pokretanja (pre opšteg prioriteta 29/30); jedno spašeno upozorenjem o novijem izvoru; provera citata ne označava nijedan tačan odgovor (0/22).
 - `NODE_PATH=<folder sa playwright> node scripts/mobile-check.mjs <izlaz>`: širina telefona, bez horizontalnog skrola.
 
 ## Poznata ograničenja (gemma3:4b)
-- Na pitanje o garanciji za hidroizolaciju odgovara datumom iz CRM-a, a ne sa „5 godina“ iz pravilnika (pretraga vraća pravi izvor na prvo mesto).
 - Ponekad pogrešno pročita tabelu (npr. plate) ili citira pogrešan izvor; provera citata to često, ali ne uvek, uhvati.
 - U zapisniku i nacrtu ponekad izostavi stvar ili doda neizrečen rok. Zato su oba nacrti koje čovek pregleda, a prioritete brifinga podrazumevano pišu pravila.
 - Font: IBM Plex Sans, SIL OFL 1.1 (`web/fonts/OFL.txt`).
