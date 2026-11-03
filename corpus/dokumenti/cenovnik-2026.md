@@ -4,6 +4,7 @@ pristup: uprava, kancelarija
 datum: 2026-01-05
 vlasnik: Jelena Pavlović
 proveriti_do: 2026-07-01
+spolja: da
 ---
 # Cenovnik radova 2026 (orijentacione cene bez PDV-a)
 

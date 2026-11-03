@@ -191,10 +191,49 @@ async function loadBrief() {
       <div class="list">${b.mejlovi.map((m) => `
         <div class="item"><span class="when">${esc(m.datum.slice(5, 10).split("-").reverse().join(".") + ".")}</span><span><strong>${esc(m.naslov)}</strong> · ${esc(m.od.split("<")[0])}</span>
           <span class="meta">${esc(m.telo)}</span>
-          ${mailTask[m.id] ? `<span class="link">Povezano sa zadatkom: ${esc(mailTask[m.id])}</span>` : ""}</div>`).join("") || `<p class="muted">Sve je odgovoreno.</p>`}</div>`;
+          ${mailTask[m.id] ? `<span class="link">Povezano sa zadatkom: ${esc(mailTask[m.id])}</span>` : ""}
+          <button type="button" class="ghost small draft-btn" data-mail="${esc(m.id)}">Napiši nacrt odgovora</button></div>`).join("") || `<p class="muted">Sve je odgovoreno.</p>`}</div>`;
+    box.querySelectorAll(".draft-btn").forEach((b) => (b.onclick = () => draftReply(b)));
   } catch (err) {
     box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
   }
+}
+
+async function draftReply(btn) {
+  const item = btn.closest(".item");
+  item.querySelector(".draft")?.remove();
+  btn.disabled = true; btn.textContent = "Model piše nacrt…";
+  const box = document.createElement("div");
+  box.className = "draft";
+  try {
+    const d = await api("/api/nacrt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mejl_id: btn.dataset.mail, uloga: role }) });
+    const v = d.provera || {};
+    const LABEL = { ok: "potvrđeno u izvoru", nepotvrdjeno: "izvor ovo ne potvrđuje", bez_izvora: "tvrdnja bez izvora", dopuniti: "dopuni pre slanja", uctivost: "" };
+    const html = d.recenice.map((r) => {
+      const t = esc(r.tekst)
+        .replace(/\[(\d+)\]/g, (_, n) => `<span class="cite" title="${esc(d.izvori[n - 1]?.doc || "nepostojeći izvor")}">${n}</span>`)
+        .replace(/\[DOPUNITI:?[^\]]*\]/g, (m) => `<mark>${m}</mark>`);
+      return `<span class="s ${r.ocena}" title="${LABEL[r.ocena] || ""}">${t}</span>`;
+    }).join(" ");
+    const risky = d.recenice.filter((r) => r.ocena === "nepotvrdjeno" || r.ocena === "bez_izvora").length;
+    box.innerHTML = `
+      <div class="draft-head"><strong>Nacrt za: ${esc(d.primalac)}${d.spoljni ? " (spoljni primalac)" : ""}</strong><span class="muted">Ne šalje se automatski. Pregledaj, dopuni i kopiraj.</span></div>
+      ${d.spoljni ? `<p class="muted small-note">Model je za ovaj nacrt video samo ono što sme da ode klijentu: javne dokumente i osnovne podatke projekta, bez internih zadataka, sastanaka i mejlova.</p>` : ""}
+      <div class="draft-text">${html}</div>
+      <span class="badge ${risky ? "warn" : "ok"}">${risky ? `${risky} ${risky === 1 ? "rečenica nije potvrđena" : "rečenice nisu potvrđene"} izvorom (crveno), proveri pre slanja` : "Sve tvrdnje potvrđene u izvorima"}</span>
+      ${d.dopuniti.length ? `<p class="fresh">Pre slanja dopuni: ${d.dopuniti.map(esc).join(", ")}</p>` : ""}
+      <details class="src"><summary>Izvori (${d.izvori.length})</summary>${d.izvori.map((s) => `<p><b>[${s.n}] ${esc(s.doc)}</b><br>${esc(s.text)}</p>`).join("")}</details>
+      <div class="row"><button type="button" class="ghost small copy">Kopiraj bez citata</button></div>`;
+    $(".copy", box).onclick = async () => {
+      try { await navigator.clipboard.writeText(d.za_slanje); $(".copy", box).textContent = "Kopirano"; }
+      catch { $(".copy", box).textContent = "Kopiranje nije dozvoljeno u ovom pregledaču"; }
+    };
+  } catch (err) {
+    box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "Napiši nacrt odgovora";
+  }
+  item.append(box);
 }
 
 /* ---------- meetings ---------- */

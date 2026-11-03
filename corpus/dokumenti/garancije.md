@@ -4,6 +4,7 @@ pristup: uprava, kancelarija
 datum: 2026-01-05
 vlasnik: Jelena Pavlović
 proveriti_do: 2027-01-05
+spolja: da
 ---
 # Garancije i reklamacije kupaca
 

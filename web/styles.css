@@ -105,6 +105,18 @@ main { max-width: 900px; margin: 0 auto; padding: 24px; }
 .note ul { margin: 0; padding-left: 20px; }
 .note .saved { margin-top: 14px; font-size: 13px; color: var(--ok); }
 
+/* reply drafts */
+.item .draft-btn { grid-column: 2; justify-self: start; padding: 4px 10px; font-size: 13px; margin-top: 6px; }
+.draft { grid-column: 1 / -1; margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; display: grid; gap: 8px; }
+.draft-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.draft-text { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 12px 14px; }
+.draft-text mark { background: var(--warn-soft); color: var(--warn); border-radius: 4px; padding: 0 3px; }
+.draft-text .s.nepotvrdjeno, .draft-text .s.bez_izvora { background: var(--warn-soft); color: var(--warn); text-decoration: underline dotted; border-radius: 3px; }
+.draft-text .s.ok { background: color-mix(in srgb, var(--ok) 10%, transparent); border-radius: 3px; }
+.small-note { font-size: 12px; margin: 0; }
+.draft .badge { justify-self: start; margin-top: 0; }
+.draft .row { display: flex; justify-content: flex-end; }
+
 /* rating + gaps */
 .rate { margin-top: 12px; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
 .rate button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 2px 10px; cursor: pointer; }
@@ -139,6 +151,6 @@ main { max-width: 900px; margin: 0 auto; padding: 24px; }
   .role { order: 3; width: 100%; justify-content: space-between; }
   .role button { flex: 1; padding: 6px 8px; font-size: 14px; }
   .item { grid-template-columns: 1fr; }
-  .item .meta, .link, .item.gap .ghost.small { grid-column: 1; }
+  .item .meta, .link, .item.gap .ghost.small, .item .draft-btn { grid-column: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .src.flash { animation: none; } }

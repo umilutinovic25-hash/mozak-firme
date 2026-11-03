@@ -279,3 +279,61 @@ def test_faq_front_matter_cannot_be_broken_by_title(tmp_path):
     path = meetings.write_faq(str(tmp_path), "Naslov\npristup: teren", "Tekst odgovora.", ["teren", "gost"], "Ana", DAY)
     s = load_markdown(path, "dokument")
     assert s.pristup == ["teren"] and s.extra["proveriti_do"] == "2027-11-04" and "pristup" in s.name
+
+
+# ---- reply drafts -------------------------------------------------------------
+from brain import drafts  # noqa: E402
+from app.verify import verify_answer  # noqa: E402
+
+
+def test_draft_uses_project_context_and_strips_citations(brain):
+    brain.json_llm = FakeJson({"nacrt": "Poštovana gospođo Ristić, zahtev za produženje šaljemo [1]. Rok je [DOPUNITI: datum slanja].\nPozdrav, Marko Kovač"})
+    d = drafts.draft(brain, "m3", "uprava", DAY)
+    prompt = brain.json_llm.prompts[0]
+    assert "Rok za krov škole" in prompt and "CRM P-102" in prompt
+    assert "[1]" not in d["za_slanje"] and "[DOPUNITI: datum slanja]" in d["za_slanje"]
+    assert d["dopuniti"] == ["[DOPUNITI: datum slanja]"] and d["primalac"] == "Snežana Ristić"
+    assert d["izvori"][0]["doc"] == "Mejl na koji se odgovara"
+    assert all("Mejl: Rok za krov" not in s["doc"] for s in d["izvori"][1:])  # not retrieved a second time
+
+
+def test_draft_respects_role(brain):
+    brain.json_llm = FakeJson({"nacrt": "x"})
+    with pytest.raises(drafts.DraftError, match="ne postoji"):
+        drafts.draft(brain, "m8", "teren", DAY)  # office-only mail
+    with pytest.raises(drafts.DraftError, match="ne postoji"):
+        drafts.draft(brain, "m99", "uprava", DAY)
+    d = drafts.draft(brain, "m6", "teren", DAY)  # field mail, field role
+    assert not any("Platni" in s["doc"] or "Sastanak uprave" in s["doc"] for s in d["izvori"])
+
+
+def test_draft_api_errors(brain, tmp_path):
+    c = TestClient(create_app(brain, gaps.QuestionLog(str(tmp_path / "l.jsonl"))))
+    brain.json_llm = FakeJson({"nacrt": ""})
+    assert c.post("/api/nacrt", json={"mejl_id": "m3", "uloga": "uprava"}).status_code == 422
+    assert c.post("/api/nacrt", json={"mejl_id": "m8", "uloga": "teren"}).status_code == 404
+
+
+def test_external_draft_sees_only_client_safe_sources(brain):
+    brain.json_llm = FakeJson({"nacrt": "Poštovani, situaciju šaljemo do petka [1]."})
+    d = drafts.draft(brain, "m8", "uprava", DAY)  # Investinvest, external
+    prompt = brain.json_llm.prompts[0]
+    assert d["spoljni"]
+    for secret in ("Banka Intesa", "kreditna linija", "Ispostaviti 4. privremenu", "Platni", "Nikola Petrović"):
+        assert secret not in prompt, secret
+    assert all(s["doc"].startswith(("Cenovnik", "Garancije", "CRM P-101")) for s in d["izvori"][1:])
+    internal = drafts.draft(brain, "m6", "uprava", DAY)  # Nikola -> Dragan, internal
+    assert not internal["spoljni"] and "Otvoreni zadaci" in brain.json_llm.prompts[1]
+
+
+def test_draft_sentence_verdicts():
+    text = ("Poštovana gospođo Ristić,\nGarancija je 5 godina [1]. Zahtev sam već poslao. Cena je 99 RSD [1]. "
+            "Pregled je 9. novembra u Zemunu [1]. [DOPUNITI: rok].\nS poštovanjem, Marko")
+    src = ["Na hidroizolaciju dajemo 5 godina garancije. Pregled je zakazan 9. novembra u Zemunu."]
+    v = {s["tekst"]: s["ocena"] for s in drafts.sentences(text, src)}
+    assert v["Pregled je 9. novembra u Zemunu [1]."] == "ok"  # not split at "9."
+    assert v["Garancija je 5 godina [1]."] == "ok"
+    assert v["Cena je 99 RSD [1]."] == "nepotvrdjeno"
+    assert v["Zahtev sam već poslao."] == "bez_izvora"
+    assert v["[DOPUNITI: rok]."] == "dopuniti"
+    assert v["Poštovana gospođo Ristić,"] == "uctivost"

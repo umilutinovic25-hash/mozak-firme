@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import briefing, gaps, meetings
+from . import briefing, drafts, gaps, meetings
 from . import sources as src
 from .core import Brain, BrainRag, OllamaJson
 from app.providers import make_providers  # DocuMind
@@ -42,6 +42,11 @@ class Sastanak(BaseModel):
     transkript: str = Field(min_length=1, max_length=20000)
     pristup: list[str] = ["uprava", "kancelarija", "teren"]
     datum: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class Nacrt(BaseModel):
+    mejl_id: str = Field(min_length=1, max_length=40)
+    uloga: str
 
 
 class Ocena(BaseModel):
@@ -104,6 +109,13 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None) 
             return meetings.file_meeting(brain, s.transkript, s.pristup, today(), s.datum)
         except meetings.MeetingError as e:
             raise HTTPException(422, str(e))
+
+    @app.post("/api/nacrt")
+    def nacrt(n: Nacrt):
+        try:
+            return drafts.draft(brain, n.mejl_id, role_or_400(n.uloga), today())
+        except drafts.DraftError as e:
+            raise HTTPException(404 if "ne postoji" in str(e) else 422, str(e))
 
     @app.post("/api/ocena/{qid}")
     def ocena(qid: str, o: Ocena):

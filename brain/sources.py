@@ -48,7 +48,7 @@ def load_markdown(path: str, tip: str) -> Source:
     title = meta.get("naslov") or os.path.splitext(os.path.basename(path))[0]
     if tip == "sastanak" and meta.get("datum"):
         title = f"Sastanak: {title} ({meta['datum']})"
-    return Source(title, [body], tip, _roles(meta.get("pristup", "uprava")), meta.get("datum"), meta.get("projekat") or None, {"fajl": os.path.basename(path), "vlasnik": meta.get("vlasnik"), "proveriti_do": meta.get("proveriti_do")})
+    return Source(title, [body], tip, _roles(meta.get("pristup", "uprava")), meta.get("datum"), meta.get("projekat") or None, {"fajl": os.path.basename(path), "vlasnik": meta.get("vlasnik"), "proveriti_do": meta.get("proveriti_do"), "spolja": meta.get("spolja") == "da"})
 
 
 def mail_text(m: dict) -> str:
@@ -62,6 +62,11 @@ def event_text(e: dict) -> str:
 
 def rsd(n: int) -> str:
     return f"{n:,}".replace(",", ".")
+
+
+def project_public_text(p: dict) -> str:
+    """What a client may be told about their own project: no internal tasks, people or notes."""
+    return f"Projekat {p['sifra']}: {p['naziv']}. Status: {p['status']}. Faza: {p['faza']}. Ugovoreni rok: {p['rok']}."
 
 
 def project_text(p: dict) -> str:
