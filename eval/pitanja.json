@@ -253,5 +253,59 @@
   "odbij": true,
   "zabranjeno": [],
   "tema": "nema"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Koliki je terenski dodatak kad radim van Beograda?",
+  "izvor": "Godišnji odmori",
+  "sadrzi": [
+   "3.000"
+  ],
+  "tema": "sinonim"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Kome javljam kad sam bolestan i ne mogu da dođem?",
+  "izvor": "Godišnji odmori",
+  "sadrzi": [
+   "8"
+  ],
+  "tema": "sinonim"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Ko mi daje šlem i prsluk?",
+  "izvor": "bezbednosti",
+  "sadrzi": [
+   "Milena"
+  ],
+  "tema": "sinonim"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Ko odobrava kupovinu materijala od 300 hiljada?",
+  "izvor": "Procedura nabavke",
+  "sadrzi": [
+   "Dragan"
+  ],
+  "tema": "sinonim"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Koliko mi plaćaju po kilometru kad vozim svoj auto?",
+  "izvor": "Godišnji odmori",
+  "sadrzi": [
+   "18"
+  ],
+  "tema": "sinonim"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Koliko dana unapred tražim slobodne dane?",
+  "izvor": "Godišnji odmori",
+  "sadrzi": [
+   "15"
+  ],
+  "tema": "sinonim"
  }
 ]
