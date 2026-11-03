@@ -154,3 +154,10 @@ main { max-width: 900px; margin: 0 auto; padding: 24px; }
   .item .meta, .link, .item.gap .ghost.small, .item .draft-btn { grid-column: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .src.flash { animation: none; } }
+
+.boot-error { padding: 16px; }
+.token-form { display: flex; gap: 8px; align-items: end; padding: 16px 24px; background: var(--warn-soft); flex-wrap: wrap; }
+.token-form label { display: grid; gap: 4px; font-size: 13px; }
+.token-form input { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--surface); }
+.token-form button { border: 0; background: var(--accent); color: #fff; padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+.role button:disabled { opacity: .35; cursor: not-allowed; }

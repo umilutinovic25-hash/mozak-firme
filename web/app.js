@@ -21,8 +21,17 @@ let busy = false;
 function localGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function localSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 
+// With MOZAK_TOKENI the server binds the role to a token. The token lives in sessionStorage only
+// (gone when the tab closes); in demo mode there is no token and the role switcher is shown.
+function token() { try { return sessionStorage.getItem("token"); } catch { return null; } }
+function authed(opts = {}) {
+  const t = token();
+  return t ? { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${t}` } } : opts;
+}
+
 async function api(path, opts) {
-  const r = await fetch(path, opts);
+  const r = await fetch(path, authed(opts));
+  if (r.status === 401) { askToken(); throw new Error("Potreban je token"); }
   if (!r.ok) {
     let msg = `Greška ${r.status}`;
     try { const j = await r.json(); msg = typeof j.detail === "string" ? j.detail : msg; } catch {}
@@ -32,8 +41,15 @@ async function api(path, opts) {
 }
 
 /* ---------- roles & tabs ---------- */
+function askToken() {
+  if ($("#token-form")) return;
+  document.body.insertAdjacentHTML("afterbegin", `<form id="token-form" class="token-form"><label>Pristupni token <input type="password" autocomplete="off" required minlength="16"></label><button type="submit">Prijavi se</button></form>`);
+  $("#token-form").onsubmit = (e) => { e.preventDefault(); try { sessionStorage.setItem("token", $("#token-form input").value.trim()); } catch {} location.reload(); };
+}
+
 async function init() {
   const info = await api("/api/info");
+  if (info.uloga_tokena) role = info.uloga_tokena;
   $("#firma").textContent = info.firma;
   const d = new Date(info.danas + "T12:00:00");
   $("#danas").textContent = "Danas: " + d.toLocaleDateString("sr-Latn-RS", { weekday: "long", day: "numeric", month: "long" });
@@ -44,6 +60,7 @@ async function init() {
     b.onclick = () => setRole(key);
     box.append(b);
   }
+  if (info.uloga_tokena) box.querySelectorAll("button").forEach((b) => { b.disabled = b.dataset.role !== info.uloga_tokena; });
   document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
   setRole(role);
 }
@@ -83,7 +100,7 @@ async function ask(q) {
   chat.append(a); a.scrollIntoView({ block: "end", behavior: "smooth" });
   let text = "";
   try {
-    const r = await fetch("/api/pitaj", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pitanje: q, uloga: role, istorija: history }) });
+    const r = await fetch("/api/pitaj", authed({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pitanje: q, uloga: role, istorija: history }) }));
     if (!r.ok) throw new Error(`Greška ${r.status}`);
     const reader = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -325,4 +342,4 @@ async function loadSources() {
     <div><h3>${esc(TIP[tip] || tip)} (${list.length})</h3><ul>${list.map((s) => `<li>${esc(s.naziv)}<span>${esc(s.projekat || "")}</span></li>`).join("")}</ul></div>`).join("");
 }
 
-init().catch((e) => { document.body.insertAdjacentHTML("afterbegin", `<p class="error" style="padding:16px">Server ne radi: ${esc(e.message)}</p>`); });
+init().catch((e) => { document.body.insertAdjacentHTML("afterbegin", `<p class="error boot-error">Server ne radi: ${esc(e.message)}</p>`); });

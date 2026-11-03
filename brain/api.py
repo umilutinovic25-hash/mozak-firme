@@ -5,12 +5,13 @@ import json
 import os
 from datetime import date
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import briefing, drafts, gaps, meetings
+from . import security
 from . import sources as src
 from .core import Brain, BrainRag, OllamaJson
 from app.providers import make_providers  # DocuMind
@@ -62,31 +63,38 @@ class OdgovorNaPrazninu(BaseModel):
     vlasnik: str = Field(default="Marko Kovač", max_length=80)
 
 
-def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None) -> FastAPI:
+def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, guard: tuple | None = None) -> FastAPI:
     log = log or gaps.QuestionLog(os.path.join(DATA, "pitanja.jsonl"))
     if brain is None:
         emb, llm = make_providers()
         brain = Brain(BrainRag(emb, llm, store=NumpyStore(DATA)), CORPUS, OllamaJson())
         brain.load()
-    app = FastAPI(title="Mozak firme")
-    app.state.brain = brain
+    hosts, tokens, admission = guard or security.settings()
+    app = FastAPI(title="Mozak firme", docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(security.Guard, hosts=hosts, tokens=tokens, admission=admission)
+    app.state.brain, app.state.admission = brain, admission
 
-    def role_or_400(uloga: str) -> str:
+    def role_or_400(request: Request, uloga: str | None) -> str:
+        bound = getattr(request.state, "token_role", None)
+        if bound:  # with tokens the role comes from the token, never from the client
+            return bound
         if uloga not in src.ROLES:
             raise HTTPException(400, f"Uloga mora biti jedna od: {', '.join(src.ROLES)}")
         return uloga
 
     @app.get("/api/info")
-    def info():
-        return {"firma": "Kovač Gradnja d.o.o.", "danas": today().isoformat(), "uloge": src.ROLE_LABELS, **brain.stats()}
+    def info(request: Request):
+        bound = getattr(request.state, "token_role", None)
+        return {"firma": "Kovač Gradnja d.o.o.", "danas": today().isoformat(), "uloge": src.ROLE_LABELS,
+                "demo": not tokens, "uloga_tokena": bound, **brain.stats()}
 
     @app.get("/api/izvori")
-    def izvori(uloga: str):
-        return brain.visible_sources(role_or_400(uloga))
+    def izvori(request: Request, uloga: str | None = None):
+        return brain.visible_sources(role_or_400(request, uloga))
 
     @app.post("/api/pitaj")
-    def pitaj(p: Pitanje):
-        role = role_or_400(p.uloga)
+    def pitaj(request: Request, p: Pitanje):
+        role = role_or_400(request, p.uloga)
 
         def sse():
             try:
@@ -100,8 +108,8 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None) 
         return StreamingResponse(sse(), media_type="text/event-stream")
 
     @app.get("/api/brifing")
-    def brifing(uloga: str):
-        return briefing.build(brain, role_or_400(uloga), today())
+    def brifing(request: Request, uloga: str | None = None):
+        return briefing.build(brain, role_or_400(request, uloga), today())
 
     @app.post("/api/sastanak")
     def sastanak(s: Sastanak):
@@ -111,9 +119,9 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None) 
             raise HTTPException(422, str(e))
 
     @app.post("/api/nacrt")
-    def nacrt(n: Nacrt):
+    def nacrt(request: Request, n: Nacrt):
         try:
-            return drafts.draft(brain, n.mejl_id, role_or_400(n.uloga), today())
+            return drafts.draft(brain, n.mejl_id, role_or_400(request, n.uloga), today())
         except drafts.DraftError as e:
             raise HTTPException(404 if "ne postoji" in str(e) else 422, str(e))
 
@@ -123,30 +131,31 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None) 
             raise HTTPException(404, "Pitanje ne postoji")
         return {"ok": True}
 
-    def management_only(uloga: str):
-        # Demo-level check (the role comes from the client). A real deployment takes the role from login.
-        if role_or_400(uloga) != "uprava":
+    def management_only(request: Request, uloga: str | None):
+        # In demo mode (no MOZAK_TOKENI) the role comes from the client; with tokens it comes from the token.
+        if role_or_400(request, uloga) != "uprava":
             raise HTTPException(403, "Praznine u znanju vidi samo uprava")
 
     @app.get("/api/praznine")
-    def praznine(uloga: str):
-        management_only(uloga)
+    def praznine(request: Request, uloga: str | None = None):
+        management_only(request, uloga)
         return gaps.report(log)
 
     @app.get("/api/praznine/eval")
-    def praznine_eval(uloga: str):
-        management_only(uloga)
+    def praznine_eval(request: Request, uloga: str | None = None):
+        management_only(request, uloga)
         return gaps.as_eval_cases(log)
 
     @app.post("/api/praznine/odgovor")
-    def praznina_odgovor(o: OdgovorNaPrazninu, uloga: str):
-        management_only(uloga)
+    def praznina_odgovor(request: Request, o: OdgovorNaPrazninu, uloga: str | None = None):
+        management_only(request, uloga)
         path = meetings.write_faq(brain.corpus_dir, o.naslov, o.tekst, o.pristup, o.vlasnik, today())
         doc_id = brain.add(src.load_markdown(path, "dokument"))
         return {"doc_id": doc_id, "fajl": os.path.basename(path), "zatvoreno": log.close(o.ids)}
 
     @app.post("/api/osvezi")
-    def osvezi():
+    def osvezi(request: Request, uloga: str | None = None):
+        management_only(request, uloga)
         return brain.load()
 
     web = os.path.join(ROOT, "web")
