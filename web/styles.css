@@ -204,3 +204,9 @@ main { max-width: 900px; margin: 0 auto; padding: 24px; }
 .note ul.tasks { list-style: none; padding: 0; display: grid; gap: 6px; }
 .note ul.tasks li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .note .to-crm { padding: 3px 10px; font-size: 12px; }
+.sources li.editable { display: grid; gap: 6px; }
+.src-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.src-line .stale-note { color: var(--warn); }
+.src-edit { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px; color: var(--muted); }
+.src-edit label { display: flex; gap: 5px; align-items: center; }
+.sources .ghost.small { padding: 3px 10px; font-size: 12px; }

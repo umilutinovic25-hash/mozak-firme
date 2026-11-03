@@ -61,6 +61,14 @@ class CrmZadatak(BaseModel):
     uloga: str | None = None
 
 
+class IzmenaIzvora(BaseModel):
+    pristup: list[str] | None = None
+    vlasnik: str | None = Field(default=None, min_length=2, max_length=80)
+    proveriti_do: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    spolja: bool | None = None
+    provereno: bool = False  # shortcut: reviewed today, next review in a year
+
+
 class Ocena(BaseModel):
     ocena: int = Field(ge=-1, le=1)
     komentar: str | None = Field(default=None, max_length=500)
@@ -110,11 +118,12 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     @app.post("/api/pitaj")
     def pitaj(request: Request, p: Pitanje):
         role = role_or_400(request, p.uloga)
+        is_eval = request.headers.get("x-mozak-eval") == "1"
 
         def sse():
             try:
                 for kind, payload in brain.ask(p.pitanje, role, [t.model_dump() for t in p.istorija], today=today()):
-                    if kind == "done":
+                    if kind == "done" and not is_eval:  # eval traffic must not pose as employee questions
                         payload["pitanje_id"] = log.record(p.pitanje, role, payload["answered"], [s["doc"] for s in payload["sources"]])
                     yield f"event: {kind}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
             except Exception as e:  # model/embedding outage reaches the UI instead of a dead stream
@@ -223,6 +232,32 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
             raise HTTPException(409, str(e))
         brain.load()
         return {"projekat": z.projekat, **row}
+
+    @app.post("/api/izvor/{doc_id}")
+    def izmeni_izvor(request: Request, doc_id: str, z: IzmenaIzvora, uloga: str | None = None):
+        management_only(request, uloga)
+        s_ = brain.meta.get(doc_id)
+        if s_ is None or s_.tip not in ("dokument", "sastanak") or not s_.extra.get("fajl"):
+            raise HTTPException(404, "Izvor ne postoji ili se ne uređuje ovde")
+        folder = "dokumenti" if s_.tip == "dokument" else "sastanci"
+        path = os.path.join(brain.corpus_dir, folder, os.path.basename(s_.extra["fajl"]))
+        changes: dict = {}
+        if z.pristup is not None:
+            roles = [r for r in z.pristup if r in src.ROLES]
+            changes["pristup"] = ", ".join(sorted(set(roles) | {"uprava"}))  # management never loses access
+        if z.vlasnik is not None:
+            changes["vlasnik"] = z.vlasnik
+        if z.proveriti_do is not None:
+            changes["proveriti_do"] = z.proveriti_do
+        if z.provereno:
+            t = today()
+            changes["proveriti_do"] = (t.replace(year=t.year + 1) if not (t.month == 2 and t.day == 29) else t).isoformat()
+        if z.spolja is not None:
+            changes["spolja"] = "da" if z.spolja else None
+        meetings.update_front_matter(path, changes)
+        brain.load()
+        new_id = next((i for i, x in brain.meta.items() if x.extra.get("fajl") == s_.extra["fajl"]), None)
+        return {"doc_id": new_id, "izmenjeno": sorted(changes)}
 
     @app.post("/api/osvezi")
     def osvezi(request: Request, uloga: str | None = None):

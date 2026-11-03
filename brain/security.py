@@ -122,7 +122,7 @@ class Guard(BaseHTTPMiddleware):
         response = await self._dispatch(request, call_next)
         path = request.url.path
         if path.startswith("/api/"):
-            action = ACTIONS.get(path) or ("ocena" if path.startswith("/api/ocena/") else "nepoznato")
+            action = ("eval_" if request.headers.get("x-mozak-eval") == "1" else "") + (ACTIONS.get(path) or ("ocena" if path.startswith("/api/ocena/") else "izmena_izvora" if path.startswith("/api/izvor/") else "nepoznato"))
             role = getattr(request.state, "token_role", None) or request.query_params.get("uloga") or getattr(request.state, "body_role", None)
             self.audit.write(action=action, role=role, status=response.status_code, request_id=request.state.request_id)
         return response

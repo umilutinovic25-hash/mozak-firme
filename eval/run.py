@@ -18,7 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def ask(q: str, role: str) -> tuple[str, dict]:
     text, done = [], {}
-    with httpx.stream("POST", f"{BASE}/api/pitaj", json={"pitanje": q, "uloga": role}, timeout=300) as r:
+    with httpx.stream("POST", f"{BASE}/api/pitaj", json={"pitanje": q, "uloga": role},
+                      headers={"X-Mozak-Eval": "1"}, timeout=300) as r:
         event = None
         for line in r.iter_lines():
             if line.startswith("event: "):

@@ -56,6 +56,7 @@ function askToken() {
 async function init() {
   const info = await api("/api/info");
   totalSources = info.izvori;
+  window.TODAY = info.danas;
   if (info.uloga_tokena) role = info.uloga_tokena;
   $("#firma").textContent = info.firma;
   // Serbian plural: 1 / 2-4 / 5+ (11-14 take the last form)
@@ -392,6 +393,32 @@ $("#upload").onsubmit = async (e) => {
   finally { btn.disabled = false; }
 };
 
+/* ---------- source admin (management) ---------- */
+function sourceRow(s) {
+  const editable = role === "uprava" && (s.tip === "dokument" || s.tip === "sastanak");
+  const stale = s.proveriti_do && s.proveriti_do < (window.TODAY || "");
+  if (!editable) return `<li>${esc(s.naziv)}<span>${esc(s.projekat || "")}</span></li>`;
+  const box = (r, label) => `<label><input type="checkbox" name="p" value="${r}" ${s.pristup.includes(r) ? "checked" : ""} ${r === "uprava" ? "disabled" : ""}> ${label}</label>`;
+  return `<li class="editable"><div class="src-line"><span>${esc(s.naziv)}</span>
+      <span class="${stale ? "stale-note" : ""}">${s.vlasnik ? esc(s.vlasnik) + " · " : ""}${s.proveriti_do ? "provera do " + esc(s.proveriti_do) : "bez roka provere"}</span>
+      ${s.proveriti_do ? `<button type="button" class="ghost small reviewed">Provereno</button>` : ""}</div>
+    <form class="src-edit" data-id="${esc(s.doc_id)}">${box("uprava", "Uprava")}${box("kancelarija", "Kancelarija")}${box("teren", "Teren")}
+      <label><input type="checkbox" name="spolja" ${s.spolja ? "checked" : ""}> Sme klijentu</label>
+      <button type="submit" class="ghost small">Sačuvaj pristup</button></form></li>`;
+}
+
+async function saveSource(e, f, reviewed = false) {
+  if (e) e.preventDefault();
+  const body = reviewed ? { provereno: true } : {
+    pristup: ["uprava", ...[...f.querySelectorAll('input[name="p"]:checked:not(:disabled)')].map((i) => i.value)],
+    spolja: f.spolja.checked,
+  };
+  try {
+    await api(`/api/izvor/${encodeURIComponent(f.dataset.id)}?uloga=uprava`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    loadSources();
+  } catch (err) { f.insertAdjacentHTML("beforeend", `<span class="error">${esc(err.message)}</span>`); }
+}
+
 /* ---------- weekly report ---------- */
 async function loadReport() {
   const box = $("#izvestaj-body");
@@ -439,7 +466,9 @@ async function loadSources(refreshTotal = false) {
   const groups = {};
   mine.forEach((s) => (groups[s.tip] ||= []).push(s));
   $("#izvori-list").innerHTML = Object.entries(groups).map(([tip, list]) => `
-    <div><h3>${esc(TIP[tip] || tip)} (${list.length})</h3><ul>${list.map((s) => `<li>${esc(s.naziv)}<span>${esc(s.projekat || "")}</span></li>`).join("")}</ul></div>`).join("");
+    <div><h3>${esc(TIP[tip] || tip)} (${list.length})</h3><ul>${list.map((s) => sourceRow(s)).join("")}</ul></div>`).join("");
+  $("#izvori-list").querySelectorAll("form.src-edit").forEach((f) => (f.onsubmit = (e) => saveSource(e, f)));
+  $("#izvori-list").querySelectorAll("button.reviewed").forEach((b) => (b.onclick = () => saveSource(null, b.closest("li").querySelector("form"), true)));
 }
 
 init().catch((e) => { document.body.insertAdjacentHTML("afterbegin", `<p class="error boot-error">Server ne radi: ${esc(e.message)}</p>`); });

@@ -610,3 +610,26 @@ def test_meeting_task_to_crm_after_confirmation(brain, tmp_path):
     assert c.post("/api/crm/zadatak", json=body).status_code == 409  # duplicate
     assert c.post("/api/crm/zadatak", json={**body, "projekat": "P-103"}).status_code == 404  # office-only project
     assert c.post("/api/crm/zadatak", json={**body, "projekat": "P-999", "uloga": "uprava"}).status_code == 404
+
+
+def test_management_edits_source_access_and_review(brain, tmp_path):
+    c = TestClient(make_app(brain, gaps.QuestionLog(str(tmp_path / "l.jsonl"))))
+    doc = next(i for i, s in brain.meta.items() if s.name == "Cenovnik radova 2026")
+    assert c.post(f"/api/izvor/{doc}", params={"uloga": "kancelarija"}, json={"provereno": True}).status_code == 403
+    r = c.post(f"/api/izvor/{doc}", params={"uloga": "uprava"}, json={"provereno": True, "pristup": ["teren"], "spolja": False})
+    assert r.status_code == 200
+    s = next(x for x in brain.meta.values() if x.name == "Cenovnik radova 2026")
+    assert s.extra["proveriti_do"] == "2027-11-04" and s.pristup == ["teren", "uprava"] and not s.extra.get("spolja")
+    assert briefing.build(brain, "uprava", DAY)["zastareli_dokumenti"] == []  # no longer stale
+    mail = next(i for i, s in brain.meta.items() if s.tip == "mejl")
+    assert c.post(f"/api/izvor/{mail}", params={"uloga": "uprava"}, json={"provereno": True}).status_code == 404
+
+
+def test_eval_traffic_not_logged_as_employee_questions(brain, tmp_path):
+    log = gaps.QuestionLog(str(tmp_path / "l.jsonl"))
+    c = TestClient(make_app(brain, log))
+    c.post("/api/pitaj", json={"pitanje": "Koliko iznosi dnevnica?", "uloga": "teren"}, headers={"X-Mozak-Eval": "1"})
+    assert log.rows() == []
+    assert c.get("/api/pristup", params={"uloga": "uprava"}).json()[-1]["akcija"] == "eval_pitanje"
+    c.post("/api/pitaj", json={"pitanje": "Koliko iznosi dnevnica?", "uloga": "teren"})
+    assert len(log.rows()) == 1

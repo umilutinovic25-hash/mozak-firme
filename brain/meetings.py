@@ -197,3 +197,19 @@ def add_crm_task(corpus_dir: str, project: str, task: str, owner: str, due: str 
         json.dump(crm, f, ensure_ascii=False, indent=2)
     os.replace(tmp, path)
     return row
+
+
+def update_front_matter(path: str, changes: dict[str, str | None]) -> None:
+    """Rewrites selected front-matter keys of a corpus markdown file; None removes a key."""
+    with open(path, encoding="utf-8") as f:
+        meta, body = src.parse_front_matter(f.read())
+    for k, v in changes.items():
+        if v is None:
+            meta.pop(k, None)
+        else:
+            meta[k] = " ".join(str(v).split())
+    head = "---\n" + "".join(f"{k}: {v}\n" for k, v in meta.items()) + "---\n"
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(head + body)
+    os.replace(tmp, path)

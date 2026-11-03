@@ -158,7 +158,9 @@ class Brain:
     def visible_sources(self, role: str) -> list[dict]:
         ids = self.allowed(role)
         rows = [
-            {"doc_id": i, "naziv": s.name, "tip": s.tip, "datum": s.datum, "projekat": s.projekat}
+            {"doc_id": i, "naziv": s.name, "tip": s.tip, "datum": s.datum, "projekat": s.projekat,
+             "vlasnik": s.extra.get("vlasnik"), "proveriti_do": s.extra.get("proveriti_do"),
+             "spolja": bool(s.extra.get("spolja")), "pristup": s.pristup}
             for i, s in self.meta.items()
             if i in ids
         ]
