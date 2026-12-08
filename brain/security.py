@@ -121,21 +121,24 @@ ACCESS_LOG = logging.getLogger("mozak.access")
 class RateLimit:
     """Sliding one-minute window per client; the concurrency cap alone lets one client take every slot."""
 
-    def __init__(self, per_minute: int, clock=time.monotonic):
+    def __init__(self, per_minute: int, clock=time.monotonic, max_keys: int = 5000):
         if not isinstance(per_minute, int) or per_minute < 1:
             raise ValueError("MOZAK_LIMIT_MINUT mora biti ceo broj >= 1")
-        self.per_minute, self.clock, self._hits, self._lock = per_minute, clock, {}, threading.Lock()
+        self.per_minute, self.clock, self.max_keys = per_minute, clock, max_keys
+        self._hits, self._lock = {}, threading.Lock()
 
     def allow(self, key: str) -> bool:
         now = self.clock()
         with self._lock:
+            if key not in self._hits and len(self._hits) >= self.max_keys:
+                self._hits = {k: v for k, v in self._hits.items() if v and now - v[-1] < 60}  # forget idle clients
+                if len(self._hits) >= self.max_keys:  # still full of active clients: refuse new ones, never grow
+                    return False
             q = [t for t in self._hits.get(key, []) if now - t < 60]
             ok = len(q) < self.per_minute
             if ok:
                 q.append(now)
             self._hits[key] = q
-            if len(self._hits) > 5000:  # forget idle clients
-                self._hits = {k: v for k, v in self._hits.items() if v and now - v[-1] < 60}
             return ok
 
 
@@ -230,7 +233,7 @@ class Guard(BaseHTTPMiddleware):
                 and int(request.headers["content-length"]) > UPLOAD_LIMIT:
             return self._deny(request, 413, "Fajl je prevelik")
         if self.rate and request.url.path in MODEL_PATHS and not request.state.is_eval \
-                and not self.rate.allow(presented or (request.client.host if request.client else "?")):
+                and not self.rate.allow(presented if self.tokens else (request.client.host if request.client else "?")):
             r = self._deny(request, 429, "Previše pitanja za kratko vreme, sačekaj minut")
             r.headers["Retry-After"] = "30"
             return r

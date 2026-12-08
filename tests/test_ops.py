@@ -134,3 +134,15 @@ def test_ollama_json_retries_connection_errors_only(monkeypatch):
     except httpx.ReadTimeout:
         pass
     assert len(calls) == 1  # a long generation that timed out is not repeated
+
+
+def test_rate_limit_key_is_not_client_chosen_when_tokens_are_off(brain, tmp_path):
+    c = client(brain, tmp_path, limit=5, per_minute=2)  # demo mode: no tokens
+    codes = [c.post("/api/pitaj", json=ASK, headers={"Authorization": f"Bearer fake{i}"}).status_code for i in range(3)]
+    assert codes == [200, 200, 429]  # rotating the header must not mint new buckets
+
+
+def test_rate_limiter_has_a_hard_cap_on_tracked_clients():
+    rl = security.RateLimit(5, clock=lambda: 0.0, max_keys=3)
+    assert [rl.allow(k) for k in "abcd"] == [True, True, True, False]  # table full of active clients: refuse new ones
+    assert rl.allow("a")  # known clients still work
