@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import date
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import PlainTextResponse, StreamingResponse
+import httpx
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import briefing, drafts, gaps, meetings, report
+from . import briefing, core, drafts, gaps, meetings, report
 from . import security
 from . import sources as src
 from .core import Brain, BrainRag, OllamaJson
@@ -82,20 +84,37 @@ class OdgovorNaPrazninu(BaseModel):
     vlasnik: str = Field(default="Marko Kovač", max_length=80)
 
 
+def ollama_up() -> bool:
+    try:
+        return httpx.get(f"{core.OLLAMA_URL}/api/tags", timeout=2).status_code == 200
+    except httpx.HTTPError:
+        return False
+
+
 def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, guard: tuple | None = None,
-               eval_path: str | None = None, audit_path: str | None = None, eval_key: str | None = None) -> FastAPI:
+               eval_path: str | None = None, audit_path: str | None = None, eval_key: str | None = None,
+               ready=None) -> FastAPI:
     log = log or gaps.QuestionLog(os.path.join(DATA, "pitanja.jsonl"))
     eval_path = eval_path or os.path.join(DATA, "eval-iz-dnevnika.json")  # data/: demo writes stay out of git
     if brain is None:
         emb, llm = make_providers()
         brain = Brain(BrainRag(emb, llm, store=NumpyStore(DATA)), CORPUS, OllamaJson())
         brain.load()
-    hosts, tokens, admission = guard or security.settings()
+    hosts, tokens, admission, *rest = guard or security.settings()
+    rate = rest[0] if rest else None
+    metrics = security.Metrics()
+    if not security.ACCESS_LOG.handlers and not logging.getLogger().handlers:  # one JSON line per request on stderr
+        h = logging.StreamHandler()
+        h.setFormatter(logging.Formatter("%(message)s"))
+        security.ACCESS_LOG.addHandler(h)
+        security.ACCESS_LOG.setLevel(logging.INFO)
+        security.ACCESS_LOG.propagate = False
     audit = security.AuditLog(audit_path if audit_path is not None else os.path.join(DATA, "pristup.jsonl"))
     app = FastAPI(title="Mozak firme", docs_url=None, redoc_url=None, openapi_url=None)
     # eval traffic (not logged as employee questions) is recognised only with the secret key; unset = never
     key = security.check_eval_key(eval_key if eval_key is not None else os.getenv("MOZAK_EVAL_KLJUC"))  # fails at startup
-    app.add_middleware(security.Guard, hosts=hosts, tokens=tokens, admission=admission, audit=audit, eval_key=key)
+    app.add_middleware(security.Guard, hosts=hosts, tokens=tokens, admission=admission, audit=audit, eval_key=key,
+                       rate=rate, metrics=metrics)
     app.state.brain, app.state.admission = brain, admission
 
     def role_or_400(request: Request, uloga: str | None) -> str:
@@ -106,6 +125,19 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
             raise HTTPException(400, f"Uloga mora biti jedna od: {', '.join(src.ROLES)}")
         request.state.body_role = uloga  # for the access log (enum-validated above)
         return uloga
+
+    @app.get("/health")
+    def health():
+        return {"ok": True}
+
+    @app.get("/ready")
+    def ready_probe():
+        ok = bool((ready or ollama_up)())
+        return JSONResponse({"ok": ok}, status_code=200 if ok else 503)
+
+    @app.get("/api/metrika")
+    def metrika():
+        return PlainTextResponse(metrics.render())
 
     @app.get("/api/info")
     def info(request: Request):
@@ -128,8 +160,9 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
                     if kind == "done" and not is_eval:  # eval traffic must not pose as employee questions
                         payload["pitanje_id"] = log.record(p.pitanje, role, payload["answered"], [s["doc"] for s in payload["sources"]])
                     yield f"event: {kind}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
-            except Exception as e:  # model/embedding outage reaches the UI instead of a dead stream
-                yield f"event: error\ndata: {json.dumps(str(e), ensure_ascii=False)}\n\n"
+            except Exception:  # model/embedding outage reaches the UI instead of a dead stream; details stay in the log
+                logging.getLogger("mozak").exception("pitanje nije obrađeno (zahtev %s)", request.state.request_id)
+                yield f'event: error\ndata: {json.dumps("Model trenutno ne odgovara. Pokušaj ponovo za par sekundi.", ensure_ascii=False)}\n\n'
 
         return StreamingResponse(sse(), media_type="text/event-stream")
 

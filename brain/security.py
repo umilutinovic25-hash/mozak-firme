@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 import os
 import threading
+import time
 import uuid
 from datetime import datetime
 
@@ -75,10 +77,10 @@ ACTIONS = {
     "/api/pitaj": "pitanje", "/api/brifing": "brifing", "/api/nacrt": "nacrt", "/api/sastanak": "sastanak",
     "/api/izvori": "izvori", "/api/praznine": "praznine", "/api/praznine/eval": "praznine_eval",
     "/api/praznine/odgovor": "odgovor_na_prazninu", "/api/izvestaj": "izvestaj", "/api/osvezi": "osvezi",
-    "/api/info": "info", "/api/pristup": "dnevnik_pristupa", "/api/dokument": "dodaj_dokument", "/api/crm/zadatak": "crm_zadatak",
+    "/api/info": "info", "/api/metrika": "metrika", "/api/pristup": "dnevnik_pristupa", "/api/dokument": "dodaj_dokument", "/api/crm/zadatak": "crm_zadatak",
 }
 REASONS = {401: "bez_tokena", 403: "zabranjeno", 404: "ne_postoji", 415: "pogresan_format", 421: "nepoznat_host",
-           422: "neispravan_zahtev", 400: "neispravan_zahtev", 409: "vec_postoji", 503: "zauzeto"}
+           422: "neispravan_zahtev", 400: "neispravan_zahtev", 409: "vec_postoji", 413: "prevelik", 429: "previse_zahteva", 503: "zauzeto"}
 
 
 class AuditLog:
@@ -112,6 +114,55 @@ class AuditLog:
             return [json.loads(line) for line in f.readlines()[-n:]][::-1]
 
 
+UPLOAD_LIMIT = 11 * 1024 * 1024  # a bit above the 10 MB document cap: refused on Content-Length before the body is read
+ACCESS_LOG = logging.getLogger("mozak.access")
+
+
+class RateLimit:
+    """Sliding one-minute window per client; the concurrency cap alone lets one client take every slot."""
+
+    def __init__(self, per_minute: int, clock=time.monotonic):
+        if not isinstance(per_minute, int) or per_minute < 1:
+            raise ValueError("MOZAK_LIMIT_MINUT mora biti ceo broj >= 1")
+        self.per_minute, self.clock, self._hits, self._lock = per_minute, clock, {}, threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        now = self.clock()
+        with self._lock:
+            q = [t for t in self._hits.get(key, []) if now - t < 60]
+            ok = len(q) < self.per_minute
+            if ok:
+                q.append(now)
+            self._hits[key] = q
+            if len(self._hits) > 5000:  # forget idle clients
+                self._hits = {k: v for k, v in self._hits.items() if v and now - v[-1] < 60}
+            return ok
+
+
+class Metrics:
+    """Counters in Prometheus text format: request count by status, time total and slowest."""
+
+    def __init__(self):
+        self.by_status: dict[int, int] = {}
+        self.seconds, self.slowest, self.count = 0.0, 0.0, 0
+        self._lock = threading.Lock()
+
+    def observe(self, status: int, seconds: float) -> None:
+        with self._lock:
+            self.by_status[status] = self.by_status.get(status, 0) + 1
+            self.count += 1
+            self.seconds += seconds
+            self.slowest = max(self.slowest, seconds)
+
+    def render(self) -> str:
+        with self._lock:
+            lines = ["# TYPE mozak_zahtevi_ukupno counter"]
+            lines += [f'mozak_zahtevi_ukupno{{status="{k}"}} {v}' for k, v in sorted(self.by_status.items())]
+            lines += ["# TYPE mozak_trajanje_sekundi_zbir counter", f"mozak_trajanje_sekundi_zbir {self.seconds:.3f}",
+                      "# TYPE mozak_trajanje_sekundi_najduze gauge", f"mozak_trajanje_sekundi_najduze {self.slowest:.3f}"]
+        return "\n".join(lines) + "\n"
+
+
 EVAL_KEY_MIN = 16
 
 
@@ -132,42 +183,60 @@ def is_eval_request(request: Request, key: str | None) -> bool:
 
 class Guard(BaseHTTPMiddleware):
     def __init__(self, app, hosts: set[str], tokens: dict[str, str], admission: Admission, audit: AuditLog | None = None,
-                 eval_key: str | None = None):
+                 eval_key: str | None = None, rate: RateLimit | None = None, metrics: Metrics | None = None):
         super().__init__(app)
         self.hosts, self.tokens, self.admission = hosts, tokens, admission
+        self.rate, self.metrics = rate, metrics or Metrics()
         self.audit = audit or AuditLog(None)
         self.eval_key = check_eval_key(eval_key)
 
     async def dispatch(self, request: Request, call_next):
+        t0 = time.monotonic()
         request.state.is_eval = is_eval_request(request, self.eval_key)
         response = await self._dispatch(request, call_next)
-        path = request.url.path
+        path, rid = request.url.path, request.state.request_id
+        response.headers["X-Request-Id"] = rid
+        if request.headers.get("x-forwarded-proto") == "https":
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        self.metrics.observe(response.status_code, time.monotonic() - t0)
         if path.startswith("/api/"):
             action = ("eval_" if request.state.is_eval else "") + (ACTIONS.get(path) or ("ocena" if path.startswith("/api/ocena/") else "izmena_izvora" if path.startswith("/api/izvor/") else "nepoznato"))
             role = getattr(request.state, "token_role", None) or request.query_params.get("uloga") or getattr(request.state, "body_role", None)
-            self.audit.write(action=action, role=role, status=response.status_code, request_id=request.state.request_id)
+            self.audit.write(action=action, role=role, status=response.status_code, request_id=rid)
+            # same closed field set as the audit file: never the question, body, token or any client text
+            ACCESS_LOG.info(json.dumps({"zahtev": rid, "akcija": action, "uloga": role if role in src.ROLES else None,
+                                        "status": response.status_code, "ms": round((time.monotonic() - t0) * 1000)}))
         return response
 
     async def _dispatch(self, request: Request, call_next):
         request.state.request_id = uuid.uuid4().hex[:12]
         host = request.headers.get("host", "")
         if host not in self.hosts:
-            return self._deny(421, "Nepoznat host")
+            return self._deny(request, 421, "Nepoznat host")
         origin = request.headers.get("origin")
         if origin and origin.split("://", 1)[-1] not in self.hosts:
-            return self._deny(403, "Zahtev sa drugog sajta nije dozvoljen")
+            return self._deny(request, 403, "Zahtev sa drugog sajta nije dozvoljen")
         if request.method == "POST" and request.url.path.startswith("/api/") and request.url.path != "/api/osvezi":
             expected = "multipart/form-data" if request.url.path == "/api/dokument" else "application/json"
             if request.headers.get("content-type", "").split(";")[0].strip() != expected:
-                return self._deny(415, f"Telo zahteva mora biti {expected}")
+                return self._deny(request, 415, f"Telo zahteva mora biti {expected}")
+        presented = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip() or None
         if self.tokens and request.url.path.startswith("/api/"):
-            role = role_for_token(self.tokens, (request.headers.get("authorization") or "").removeprefix("Bearer ").strip() or None)
+            role = role_for_token(self.tokens, presented)
             if role is None:
-                return self._deny(401, "Potreban je token")
+                return self._deny(request, 401, "Potreban je token")
             request.state.token_role = role
+        if request.url.path == "/api/dokument" and request.headers.get("content-length", "0").isdigit() \
+                and int(request.headers["content-length"]) > UPLOAD_LIMIT:
+            return self._deny(request, 413, "Fajl je prevelik")
+        if self.rate and request.url.path in MODEL_PATHS and not request.state.is_eval \
+                and not self.rate.allow(presented or (request.client.host if request.client else "?")):
+            r = self._deny(request, 429, "Previše pitanja za kratko vreme, sačekaj minut")
+            r.headers["Retry-After"] = "30"
+            return r
         busy = request.url.path in MODEL_PATHS
         if busy and not self.admission.try_enter():
-            r = self._deny(503, "Model je zauzet, pokušaj ponovo za par sekundi")
+            r = self._deny(request, 503, "Model je zauzet, pokušaj ponovo za par sekundi")
             r.headers["Retry-After"] = "5"
             return r
         try:
@@ -199,14 +268,13 @@ class Guard(BaseHTTPMiddleware):
             response.headers.setdefault(k, v)
         return response
 
-    @staticmethod
-    def _deny(code: int, msg: str) -> JSONResponse:
-        r = JSONResponse({"detail": msg}, status_code=code)
+    def _deny(self, request: Request, code: int, msg: str) -> JSONResponse:
+        r = JSONResponse({"detail": msg, "zahtev": request.state.request_id}, status_code=code)
         r.headers["Content-Security-Policy"] = CSP
         return r
 
 
-def settings(port_hint: str | None = None) -> tuple[set[str], dict[str, str], Admission]:
+def settings(port_hint: str | None = None) -> tuple[set[str], dict[str, str], Admission, RateLimit]:
     port = port_hint or os.getenv("MOZAK_PORT", "8010")
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     hosts |= {h.strip() for h in os.getenv("MOZAK_HOSTS", "").split(",") if h.strip()}
@@ -215,4 +283,8 @@ def settings(port_hint: str | None = None) -> tuple[set[str], dict[str, str], Ad
         limit = int(raw)
     except ValueError:
         raise ValueError("MOZAK_MAX_ISTOVREMENO mora biti ceo broj >= 1") from None
-    return hosts, parse_tokens(os.getenv("MOZAK_TOKENI")), Admission(limit)
+    try:
+        per_minute = int(os.getenv("MOZAK_LIMIT_MINUT", "60"))
+    except ValueError:
+        raise ValueError("MOZAK_LIMIT_MINUT mora biti ceo broj >= 1") from None
+    return hosts, parse_tokens(os.getenv("MOZAK_TOKENI")), Admission(limit), RateLimit(per_minute)

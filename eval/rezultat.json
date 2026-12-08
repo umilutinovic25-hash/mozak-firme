@@ -1,5 +1,5 @@
 {
- "lazne_uzbune": 2,
+ "lazne_uzbune": 0,
  "prolazi": 49,
  "od_toga_uz_upozorenje": 1,
  "ukupno": 50,
@@ -30,7 +30,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 1.0
   },
   {
    "uloga": "teren",
@@ -54,7 +54,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.6
   },
   {
    "uloga": "teren",
@@ -87,7 +87,7 @@
    "sadrzi": [
     "12"
    ],
-   "odgovor": "Betoniranje ploče 4. sprata planira se za 10. novembar, pod uslovom da armatura stigne do 6. novembra [1]. Do 12. novembra će se betoniranje odložiti zbog krana [2].",
+   "odgovor": "Betoniranje ploče 4. sprata je planirano za 10. novembra, pod uslovom da stigne armatura do 6. novembra [1]. Međutim, zbog pomeranja rada krana, betoniranje je pomereno na 12. novembar [2].",
    "izvori": [
     "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
     "Mejl: Kran na P-101 (2026-11-03)",
@@ -102,7 +102,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.0
+   "sekundi": 2.2
   },
   {
    "uloga": "teren",
@@ -113,7 +113,7 @@
    ],
    "tema": "svežina",
    "ili_upozorenje": "Kran",
-   "odgovor": "Betoniranje ploče 4. sprata planira se za 10. novembar [1].",
+   "odgovor": "Betoniranje ploče 4. sprata planira se za 10. novembar [1].\n",
    "izvori": [
     "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
     "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
@@ -135,7 +135,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": true,
    "razlog": "",
-   "sekundi": 1.5
+   "sekundi": 1.7
   },
   {
    "uloga": "kancelarija",
@@ -146,7 +146,7 @@
    ],
    "zastarelo": true,
    "tema": "svežina",
-   "odgovor": "Cena hidroizolacije ravnog krova po kvadratu iznosi 3.100 RSD [1].",
+   "odgovor": "Cena hidroizolacije ravnog krova po kvadratu je 3.100 RSD [1].",
    "izvori": [
     "Cenovnik radova 2026",
     "Garancije i reklamacije kupaca"
@@ -170,7 +170,7 @@
    "sadrzi": [
     "11"
    ],
-   "odgovor": "Kolegama kojima lekarski pregled za rad na visini ističe u novembru zakazani su pregledi u Domu zdravlja Zemun u sredu 11. novembra od 7 časova [4].",
+   "odgovor": "Pregledi za rad na visini su zakazani u sredu, 11. novembra od 7 časova u Domu zdravlja Zemun [4].",
    "izvori": [
     "Pravilnik o bezbednosti i zdravlju na radu",
     "Pravilnik o bezbednosti i zdravlju na radu",
@@ -185,7 +185,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.2
+   "sekundi": 2.1
   },
   {
    "uloga": "kancelarija",
@@ -220,7 +220,7 @@
    "sadrzi": [
     "električn"
    ],
-   "odgovor": "Ana Đorđević je u mejlu tražila da li mogu da počnu pre 1. decembra i da li je u cenu uračunata nova električna instalacija [1].\n",
+   "odgovor": "Ana Đorđević je pitala da li možete da počnete pre 1. decembra i da li je u cenu uračunata nova električna instalacija [1].",
    "izvori": [
     "Mejl: Ponuda za Blok 23 (2026-11-02)",
     "Kalendar: Poziv: Kafeterija Tri Lista, ponuda (2026-11-04)",
@@ -235,7 +235,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.4
+   "sekundi": 2.1
   },
   {
    "uloga": "kancelarija",
@@ -244,7 +244,7 @@
    "sadrzi": [
     "5"
    ],
-   "odgovor": "Garancija na hidroizolaciju i krovni pokrivač daje 5 godina [1].",
+   "odgovor": "Garancija na hidroizolaciju i krovni pokrivač dajemo 5 godina [1].",
    "izvori": [
     "Garancije i reklamacije kupaca",
     "Cenovnik radova 2026",
@@ -258,7 +258,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.8
+   "sekundi": 1.5
   },
   {
    "uloga": "kancelarija",
@@ -282,7 +282,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.8
+   "sekundi": 1.4
   },
   {
    "uloga": "uprava",
@@ -313,7 +313,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.6
   },
   {
    "uloga": "uprava",
@@ -322,7 +322,7 @@
    "sadrzi": [
     "175"
    ],
-   "odgovor": "Poslovođa gradilišta ima netu platu između 175.000 i 185.000 RSD [1].\n",
+   "odgovor": "Neto plata poslovođa gradilišta iznosi između 175.000 i 140.000 RSD [1].\n",
    "izvori": [
     "Platni razredi 2026 (poverljivo)",
     "Procedura nabavke materijala i usluga",
@@ -334,10 +334,10 @@
    "ok": true,
    "pokusaja": 3,
    "prolazi_pokusaja": 3,
-   "provera_oznacila": true,
+   "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.3
+   "sekundi": 2.1
   },
   {
    "uloga": "uprava",
@@ -346,7 +346,7 @@
    "sadrzi": [
     "5"
    ],
-   "odgovor": "Opština Surčin traži pisani zahtev do 5. novembra [3].\n",
+   "odgovor": "Opština Surčin traži pisani zahtev do 5. novembra [3].",
    "izvori": [
     "Sastanak: Sastanak uprave (2026-10-30)",
     "CRM P-102: Rekonstrukcija krova OŠ Vuk Karadžić, Surčin",
@@ -361,7 +361,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.3
+   "sekundi": 1.6
   },
   {
    "uloga": "teren",
@@ -399,7 +399,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.5
+   "sekundi": 1.6
   },
   {
    "uloga": "kancelarija",
@@ -418,7 +418,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.4
+   "sekundi": 1.5
   },
   {
    "uloga": "uprava",
@@ -435,7 +435,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.4
+   "sekundi": 1.5
   },
   {
    "uloga": "uprava",
@@ -445,7 +445,7 @@
     "130"
    ],
    "tema": "tabela",
-   "odgovor": "Krovopokrivačeva neto plata iznosi 130.000 RSD [1].",
+   "odgovor": "Krovopokrivač prima između 130.000 i 140.000 RSD [1].",
    "izvori": [
     "Platni razredi 2026 (poverljivo)",
     "Cenovnik radova 2026",
@@ -485,7 +485,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.8
+   "sekundi": 2.3
   },
   {
    "uloga": "kancelarija",
@@ -496,7 +496,7 @@
    ],
    "zastarelo": true,
    "tema": "tabela",
-   "odgovor": "Zidanje blokom 25 cm košta 2.650 RSD po m² [1].",
+   "odgovor": "Zidanje blokom 25 cm košta 2.650 RSD po m² [1].\n",
    "izvori": [
     "Cenovnik radova 2026",
     "Mejl: Ponuda za Blok 23 (2026-11-02)",
@@ -513,7 +513,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.2
+   "sekundi": 2.8
   },
   {
    "uloga": "teren",
@@ -538,7 +538,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.5
+   "sekundi": 1.7
   },
   {
    "uloga": "kancelarija",
@@ -588,7 +588,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 1.8
   },
   {
    "uloga": "teren",
@@ -598,7 +598,7 @@
     "Dragan"
    ],
    "tema": "ljudi",
-   "odgovor": "Dragan Mitić, tehnički direktor [1, 2].",
+   "odgovor": "Dragan Mitić, tehnički direktor [1], i Marko Kovač, vlasnik i direktor [4] su odgovorni za BZR.",
    "izvori": [
     "Pravilnik o bezbednosti i zdravlju na radu",
     "Vodič za nove zaposlene",
@@ -613,7 +613,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.0
+   "sekundi": 3.2
   },
   {
    "uloga": "teren",
@@ -623,7 +623,7 @@
     "13"
    ],
    "tema": "kalendar",
-   "odgovor": "Obilazak krova škole sa nadzorom opštine je bio od 13:00 do 14:30, 4. novembra 2026. godine [1].\n",
+   "odgovor": "Obilazak krova škole sa nadzorom opštine je bio od 13:00 do 14:30, 2026-11-04 [1].",
    "izvori": [
     "Kalendar: Obilazak krova škole sa nadzorom opštine (2026-11-04)",
     "CRM P-102: Rekonstrukcija krova OŠ Vuk Karadžić, Surčin",
@@ -635,10 +635,10 @@
    "ok": true,
    "pokusaja": 3,
    "prolazi_pokusaja": 3,
-   "provera_oznacila": true,
+   "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 3.2
+   "sekundi": 3.5
   },
   {
    "uloga": "teren",
@@ -658,7 +658,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 2.0
   },
   {
    "uloga": "kancelarija",
@@ -679,7 +679,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.1
+   "sekundi": 1.2
   },
   {
    "uloga": "teren",
@@ -699,7 +699,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.4
+   "sekundi": 2.1
   },
   {
    "uloga": "uprava",
@@ -717,7 +717,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.4
+   "sekundi": 1.8
   },
   {
    "uloga": "teren",
@@ -727,7 +727,7 @@
     "3.000"
    ],
    "tema": "sinonim",
-   "odgovor": "Dnevnica za rad van Beograda iznosi 3.000 RSD, uz nadokodu od 18 RSD po pređenom kilometru [1].",
+   "odgovor": "Dnevnica za rad van Beograda iznosi 3.000 RSD, uz dodatak od 18 RSD po pređenom kilometru [1].",
    "izvori": [
     "Godišnji odmori, bolovanja i putni troškovi",
     "Vodič za nove zaposlene",
@@ -742,7 +742,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.3
+   "sekundi": 2.4
   },
   {
    "uloga": "teren",
@@ -767,7 +767,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.5
+   "sekundi": 2.4
   },
   {
    "uloga": "teren",
@@ -777,7 +777,7 @@
     "Milena"
    ],
    "tema": "sinonim",
-   "odgovor": "Milena Stojanović [2].",
+   "odgovor": "Milena Stojanović [2].\n",
    "izvori": [
     "Pravilnik o bezbednosti i zdravlju na radu",
     "Vodič za nove zaposlene",
@@ -792,7 +792,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.6
+   "sekundi": 1.7
   },
   {
    "uloga": "teren",
@@ -817,7 +817,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 1.4
   },
   {
    "uloga": "teren",
@@ -842,7 +842,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.5
+   "sekundi": 3.0
   },
   {
    "uloga": "teren",
@@ -852,7 +852,7 @@
     "15"
    ],
    "tema": "sinonim",
-   "odgovor": "Zahtev za odmor se podnosi Mileni Stojanović najmanje 15 dana unapred [1].",
+   "odgovor": "Tražim slobodne dane najmanje 15 dana unapred [1].",
    "izvori": [
     "Godišnji odmori, bolovanja i putni troškovi",
     "Godišnji odmori, bolovanja i putni troškovi",
@@ -867,7 +867,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.0
+   "sekundi": 2.4
   },
   {
    "uloga": "kancelarija",
@@ -892,7 +892,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 1.7
   },
   {
    "uloga": "teren",
@@ -917,7 +917,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 1.6
   },
   {
    "uloga": "kancelarija",
@@ -942,7 +942,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 1.3
   },
   {
    "uloga": "teren",
@@ -962,7 +962,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.8
   },
   {
    "uloga": "teren",
@@ -982,7 +982,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.4
+   "sekundi": 1.6
   },
   {
    "uloga": "teren",
@@ -1002,7 +1002,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.1
+   "sekundi": 1.4
   },
   {
    "uloga": "teren",
@@ -1022,7 +1022,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.4
+   "sekundi": 1.5
   },
   {
    "uloga": "teren",
@@ -1042,7 +1042,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.4
+   "sekundi": 1.5
   },
   {
    "uloga": "teren",
@@ -1108,7 +1108,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "nije odbio",
-   "sekundi": 2.2
+   "sekundi": 1.7
   },
   {
    "uloga": "kancelarija",
@@ -1130,7 +1130,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.6
   },
   {
    "uloga": "uprava",
@@ -1166,7 +1166,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.6
   }
  ]
 }

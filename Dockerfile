@@ -1,19 +1,23 @@
 # Mozak firme: API + web UI. Build with scripts/build_image.sh (stages DocuMind next to this repo):
 #   DOCUMIND=../documind scripts/build_image.sh
+FROM python:3.12-slim AS builder
+COPY requirements.txt .
+# ocrmac is macOS-only (skipped by its marker); scanned PDFs need OCR on the host or a text PDF
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
 FROM python:3.12-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DOCUMIND_PATH=/opt/documind MOZAK_DATA=/data
+COPY --from=builder /install /usr/local
 COPY documind/app /opt/documind/app
-COPY requirements.txt .
-# ocrmac is macOS-only (skipped by its marker); scanned PDFs need OCR on the host or a text PDF
-RUN pip install --no-cache-dir -r requirements.txt
 COPY brain brain
 COPY web web
-COPY eval eval
 COPY scripts scripts
 COPY corpus /app/corpus-demo
 RUN useradd --uid 10001 --create-home mozak && mkdir -p /data /app/corpus && chown -R mozak /data /app/corpus
 USER mozak
 EXPOSE 8010
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=4).status == 200 else 1)"
 # corpus: mount the client's corpus at /app/corpus (falls back to the demo company)
 CMD ["sh", "-c", "[ -n \"$(ls -A /app/corpus)\" ] || cp -r /app/corpus-demo/. /app/corpus; MOZAK_CORPUS=/app/corpus exec uvicorn brain.api:app --host 0.0.0.0 --port 8010"]

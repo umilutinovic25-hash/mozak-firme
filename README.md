@@ -26,7 +26,7 @@ Demo radi za izmišljenu građevinsku firmu **Kovač Gradnja d.o.o.** (Zemun, 26
 ## Pokretanje
 ```bash
 ollama serve &                       # bge-m3 + gemma3:4b
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/uvicorn brain.api:app --port 8010   # http://127.0.0.1:8010
 .venv/bin/python scripts/seed_demo.py          # demo dnevnik pitanja za „Praznine u znanju“
 ```
@@ -38,6 +38,8 @@ DocuMind se očekuje u `~/documind`; druga lokacija se zadaje sa `DOCUMIND_PATH`
 | `MOZAK_CORPUS` / `MOZAK_DATA` | `corpus` / `data` | izvori / indeks i dnevnik pitanja |
 | `MOZAK_TOKENI` | — | `token:uloga,…`: uloga dolazi iz tokena (bez toga je demo sa biranjem uloge) |
 | `MOZAK_EVAL_KLJUC` | — | tajni ključ (bar 16 znakova) koji evaluacija šalje u `X-Mozak-Eval`; bez njega zaglavlje ne znači ništa i svaki poziv je običan saobraćaj. Isti ključ mora biti u okruženju servera i `eval/run.py` |
+| `MOZAK_LIMIT_MINUT` | 60 | najviše pitanja/nacrta/zapisnika u minutu po klijentu (token ili adresa); preko toga 429 + `Retry-After`. Eval sa ključem je izuzet |
+| `MOZAK_IMAGE` | `mozak-firme:latest` | tag slike za compose; u produkciji zakucaj datumski tag koji ispiše `scripts/build_image.sh` |
 | `MOZAK_PORT` / `MOZAK_HOSTS` | `8010` / — | dozvoljeni Host zaglavlja (zaštita od DNS rebinding-a) |
 | `MOZAK_MAX_ISTOVREMENO` | `2` | najviše poziva modela u toku; višak dobija 503 + Retry-After |
 | `MOZAK_LLM` | `gemma3:4b` | model za zapisnike i nacrte (JSON) |
@@ -57,3 +59,11 @@ Host allow-list, odbijanje tuđeg Origin-a i ne-JSON POST zahteva pre ijednog po
 - Ponekad pogrešno pročita tabelu (npr. plate) ili citira pogrešan izvor; provera citata to često, ali ne uvek, uhvati.
 - U zapisniku i nacrtu ponekad izostavi stvar ili doda neizrečen rok. Zato su oba nacrti koje čovek pregleda, a prioritete brifinga podrazumevano pišu pravila.
 - Font: IBM Plex Sans, SIL OFL 1.1 (`web/fonts/OFL.txt`).
+
+## Rad i nadzor
+
+- `GET /health`: živost, bez tokena, bez detalja. `GET /ready`: 200 kad Ollama odgovara, inače 503 (Docker `HEALTHCHECK` koristi `/health`).
+- `GET /api/metrika` (traži token ako su tokeni uključeni): brojači zahteva po statusu i trajanje u Prometheus tekstu.
+- Svaki odgovor nosi `X-Request-Id`; odbijanja ga nose i u telu (`zahtev`). Po zahtevu ide jedan JSON red u `mozak.access` log (isti zatvoren skup polja kao dnevnik pristupa: nikad pitanje, telo ni token).
+- Greška modela ne prikazuje interne detalje korisniku; detalj je u logu uz isti `zahtev`.
+- Zavisnosti su zakucane u `requirements.txt` (za razvoj `requirements-dev.txt`); proveru ranjivosti radi `uvx pip-audit -r requirements.txt`.

@@ -1,10 +1,9 @@
-fastapi
-uvicorn
-httpx
-numpy
-pytest
-mcp
-pypdf
-python-multipart
-ocrmac; sys_platform == "darwin"
-hypothesis  # property testovi (tests/test_properties.py)
+# runtime (pinned to the versions the tests and eval were run with; bump deliberately, then run `sh .claude/verify.sh full`)
+fastapi==0.162.0
+uvicorn==0.54.0
+httpx==0.28.1
+numpy==2.5.4
+mcp==2.3.0
+pypdf==6.21.4
+python-multipart==0.0.33
+ocrmac==1.0.1; sys_platform == "darwin"  # scanned PDFs on macOS; the container needs text PDFs

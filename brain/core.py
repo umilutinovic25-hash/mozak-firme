@@ -7,6 +7,7 @@ import json
 import os
 import re
 import threading
+import time
 from datetime import date
 from typing import Iterator, Protocol
 
@@ -31,11 +32,15 @@ class OllamaJson:
         self.model = model
 
     def complete_json(self, prompt: str) -> dict:
-        r = httpx.post(
-            f"{OLLAMA_URL}/api/generate",
-            json={"model": self.model, "prompt": prompt, "stream": False, "format": "json", "options": {"temperature": 0}},
-            timeout=180,
-        )
+        body = {"model": self.model, "prompt": prompt, "stream": False, "format": "json", "options": {"temperature": 0}}
+        for attempt in range(3):  # Ollama restarting or still loading the model: only connection errors are retried
+            try:
+                r = httpx.post(f"{OLLAMA_URL}/api/generate", json=body, timeout=180)
+                break
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if attempt == 2:
+                    raise
+                time.sleep(1 + attempt)
         r.raise_for_status()
         return json.loads(r.json()["response"])
 
