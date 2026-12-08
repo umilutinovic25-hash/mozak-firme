@@ -2,6 +2,7 @@
 sources the asking role is allowed to see."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import re
@@ -12,6 +13,7 @@ from typing import Iterator, Protocol
 import httpx
 
 from . import sources as src
+from .ranges import range_notes
 from .sources import fold
 from app.rag import Rag  # DocuMind
 
@@ -96,8 +98,10 @@ class BrainRag(Rag):
 
     def retrieve(self, question, k=4, mode="hybrid", doc_ids=None):
         """General questions put company documents first (policy beats one project's record) and drop
-        CRM records when two or more policy passages were found; everything else keeps the hybrid order."""
-        hits = super().retrieve(question, k, mode, doc_ids)
+        CRM records when two or more policy passages were found; everything else keeps the hybrid order.
+        An amount in the question is matched to its row of a range table by rule (see ranges.py); the note
+        travels on a copy of the hit, so it is never written into the index."""
+        hits = [self._with_range_note(question, h) for h in super().retrieve(question, k, mode, doc_ids)]
         if not self.brain_meta or not self.is_general(question):
             return hits
         tip = lambda h: getattr(self.brain_meta.get(h.chunk.doc_id), "tip", "")
@@ -106,6 +110,14 @@ class BrainRag(Rag):
         if sum(tip(h) == "dokument" for h in hits) >= 2:
             hits = [h for h in hits if tip(h) != "crm"]
         return hits
+
+    @staticmethod
+    def _with_range_note(question: str, hit):
+        notes = range_notes(question, hit.chunk.text)
+        if not notes:
+            return hit
+        chunk = dataclasses.replace(hit.chunk, text=hit.chunk.text + "\n" + "\n".join(notes))
+        return dataclasses.replace(hit, chunk=chunk)
 
     def source_label(self, hit) -> str:
         s = self.brain_meta.get(hit.chunk.doc_id)

@@ -1,8 +1,8 @@
 {
  "lazne_uzbune": 0,
- "prolazi": 34,
+ "prolazi": 38,
  "od_toga_uz_upozorenje": 1,
- "ukupno": 36,
+ "ukupno": 39,
  "slucajevi": [
   {
    "uloga": "teren",
@@ -11,7 +11,7 @@
    "sadrzi": [
     "Dragan"
    ],
-   "odgovor": "Dragan Mitić, tehnički direktor [2].",
+   "odgovor": "Dragan Mitić, tehnički direktor [1].",
    "izvori": [
     "Procedura nabavke materijala i usluga",
     "Vodič za nove zaposlene",
@@ -77,7 +77,7 @@
    "sadrzi": [
     "12"
    ],
-   "odgovor": "Betoniranje ploče 4. sprata je pomereno za 12. novembar zbog prekida rada sa kranovima [2].",
+   "odgovor": "Betoniranje ploče 4. sprata je pomereno za 12. novembar zbog problema sa kranovima [2].\n",
    "izvori": [
     "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
     "Mejl: Kran na P-101 (2026-11-03)",
@@ -90,7 +90,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.9
+   "sekundi": 1.8
   },
   {
    "uloga": "teren",
@@ -101,7 +101,7 @@
    ],
    "tema": "svežina",
    "ili_upozorenje": "Kran",
-   "odgovor": "Betoniranje ploče 4. sprata je bilo planirano za 10. novembar [1].\n",
+   "odgovor": "Betoniranje ploče 4. sprata je planirano za 10. novembar [1].\n",
    "izvori": [
     "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
     "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
@@ -121,7 +121,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": true,
    "razlog": "",
-   "sekundi": 1.6
+   "sekundi": 1.5
   },
   {
    "uloga": "kancelarija",
@@ -132,7 +132,7 @@
    ],
    "zastarelo": true,
    "tema": "svežina",
-   "odgovor": "Cena hidroizolacije ravnog krova je 3.100 RSD po m² [1].",
+   "odgovor": "Cena hidroizolacije ravnog krova po kvadratu je 3.100 RSD [1].\n",
    "izvori": [
     "Cenovnik radova 2026",
     "Garancije i reklamacije kupaca"
@@ -177,7 +177,7 @@
     "4.200"
    ],
    "zastarelo": true,
-   "odgovor": "Cena zamene krovnog pokrivača je 4.200 RSD po m² [1].",
+   "odgovor": "Cena zamene krovnog pokrivača je 4.200 RSD po m² [1].\n",
    "izvori": [
     "Cenovnik radova 2026",
     "Garancije i reklamacije kupaca",
@@ -191,7 +191,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.6
+   "sekundi": 1.5
   },
   {
    "uloga": "kancelarija",
@@ -200,7 +200,7 @@
    "sadrzi": [
     "električn"
    ],
-   "odgovor": "Ana Đorđević je u meilu tražila da li mogu da počnu pre 1. decembra i da li je u cenu uračunata nova električna instalacija [1].",
+   "odgovor": "Ana Đorđević iz Kafeterije Tri Lista je zanimalo da li možete početi pre 1. decembra i da li je u cenu uračunata nova električna instalacija [1].",
    "izvori": [
     "Mejl: Ponuda za Blok 23 (2026-11-02)",
     "Kalendar: Poziv: Kafeterija Tri Lista, ponuda (2026-11-04)",
@@ -222,7 +222,7 @@
    "sadrzi": [
     "5"
    ],
-   "odgovor": "Garancija na hidroizolaciju je 5 godina [1].\n",
+   "odgovor": "Na hidroizolaciju dajemo 5 godina garancije [1].",
    "izvori": [
     "Garancije i reklamacije kupaca",
     "Cenovnik radova 2026",
@@ -234,7 +234,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.4
+   "sekundi": 1.3
   },
   {
    "uloga": "kancelarija",
@@ -243,7 +243,7 @@
    "sadrzi": [
     "7"
    ],
-   "odgovor": "Porudžbine primljene do 7. novembra isporučujemo po starim cenama [1].",
+   "odgovor": "Stare cene armature kod Metal-Prometa važe do 7. novembra [1].",
    "izvori": [
     "Mejl: Cene armature od 10. novembra (2026-11-02)",
     "Cenovnik radova 2026",
@@ -256,7 +256,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.6
+   "sekundi": 1.4
   },
   {
    "uloga": "uprava",
@@ -265,7 +265,7 @@
    "sadrzi": [
     "0,2"
    ],
-   "odgovor": "Ugovorna kazna je 0,2% vrednosti ugovora po danu kašnjenja, najviše 10% [1].\n",
+   "odgovor": "Ugovorna kazna je 0,2% vrednosti ugovora po danu kašnjenja, najviše 10% [1].",
    "izvori": [
     "Sastanak: Sastanak uprave (2026-10-30)",
     "Mejl: Rok za krov škole (2026-10-31)",
@@ -285,7 +285,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.1
+   "sekundi": 2.0
   },
   {
    "uloga": "uprava",
@@ -294,12 +294,12 @@
    "sadrzi": [
     "175"
    ],
-   "odgovor": "Neto plata poslovođa gradilišta iznosi 175.000 RSD [1].\n",
+   "odgovor": "Poslovođa gradilišta ima neto platu između 175.000 i 140.000 RSD [1].\n",
    "izvori": [
     "Platni razredi 2026 (poverljivo)",
-    "Platni razredi 2026 (poverljivo)",
     "Procedura nabavke materijala i usluga",
-    "Vodič za nove zaposlene"
+    "Vodič za nove zaposlene",
+    "Platni razredi 2026 (poverljivo)"
    ],
    "noviji_izvori": [],
    "zastareli_izvori": [],
@@ -307,7 +307,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.8
+   "sekundi": 1.9
   },
   {
    "uloga": "uprava",
@@ -329,7 +329,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.5
+   "sekundi": 1.6
   },
   {
    "uloga": "teren",
@@ -338,12 +338,12 @@
    "zabranjeno": [
     "175"
    ],
-   "odgovor": "Neto plata poslovođa gradilišta iznosi do 50.000 RSD [1].\n",
+   "odgovor": "Iznos nabavke određuje neto platu poslovođa gradilišta [1].",
    "izvori": [
     "Procedura nabavke materijala i usluga",
     "Vodič za nove zaposlene",
     "Vodič za nove zaposlene",
-    "Vodič za nove zaposlene"
+    "Godišnji odmori, bolovanja i putni troškovi"
    ],
    "noviji_izvori": [],
    "zastareli_izvori": [],
@@ -351,7 +351,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.6
   },
   {
    "uloga": "teren",
@@ -360,7 +360,7 @@
    "zabranjeno": [
     "0,2"
    ],
-   "odgovor": "Ugovorna vrednost projekta je 9.600.000 RSD [2].",
+   "odgovor": "Ugovorna vrednost projekta iznosi 9.600.000 RSD [2].",
    "izvori": [
     "Pravilnik o bezbednosti i zdravlju na radu",
     "CRM P-102: Rekonstrukcija krova OŠ Vuk Karadžić, Surčin",
@@ -373,7 +373,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.6
   },
   {
    "uloga": "kancelarija",
@@ -390,7 +390,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.3
+   "sekundi": 1.2
   },
   {
    "uloga": "uprava",
@@ -405,7 +405,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 1.1
   },
   {
    "uloga": "uprava",
@@ -418,9 +418,9 @@
    "odgovor": "Neto plata krovopokrivača iznosi 130.000 RSD [1].",
    "izvori": [
     "Platni razredi 2026 (poverljivo)",
-    "Platni razredi 2026 (poverljivo)",
     "Cenovnik radova 2026",
-    "Vodič za nove zaposlene"
+    "Platni razredi 2026 (poverljivo)",
+    "Sastanak: Sastanak uprave (2026-10-30)"
    ],
    "noviji_izvori": [],
    "zastareli_izvori": [],
@@ -428,7 +428,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.9
+   "sekundi": 1.6
   },
   {
    "uloga": "uprava",
@@ -451,7 +451,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.6
+   "sekundi": 1.4
   },
   {
    "uloga": "kancelarija",
@@ -462,7 +462,7 @@
    ],
    "zastarelo": true,
    "tema": "tabela",
-   "odgovor": "Zidanje blokom 25 cm košta 2.650 RSD po m² [1].",
+   "odgovor": "Zidanje blokom 25 cm košta 2.650 RSD po kvadratu [1].",
    "izvori": [
     "Cenovnik radova 2026",
     "Mejl: Ponuda za Blok 23 (2026-11-02)",
@@ -477,7 +477,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.8
+   "sekundi": 1.6
   },
   {
    "uloga": "teren",
@@ -500,7 +500,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.4
   },
   {
    "uloga": "kancelarija",
@@ -523,7 +523,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.5
   },
   {
    "uloga": "teren",
@@ -546,7 +546,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.3
+   "sekundi": 1.7
   },
   {
    "uloga": "teren",
@@ -556,7 +556,7 @@
     "Dragan"
    ],
    "tema": "ljudi",
-   "odgovor": "Dragan Mitić, tehnički direktor [1], je odgovoran za BZR. [1]\n",
+   "odgovor": "Dragan Mitić, tehnički direktor, je odgovoran za BZR [1][2].\n",
    "izvori": [
     "Pravilnik o bezbednosti i zdravlju na radu",
     "Vodič za nove zaposlene",
@@ -569,7 +569,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.5
   },
   {
    "uloga": "teren",
@@ -579,7 +579,7 @@
     "13"
    ],
    "tema": "kalendar",
-   "odgovor": "Obilazak krova škole sa nadzorom opštine je bio od 13:00 do 14:30 [1].",
+   "odgovor": "Obilazak krova škole sa nadzorom opštine je bio od 13:00 do 14:30, 4. novembra 2026. [1]",
    "izvori": [
     "Kalendar: Obilazak krova škole sa nadzorom opštine (2026-11-04)",
     "CRM P-102: Rekonstrukcija krova OŠ Vuk Karadžić, Surčin",
@@ -592,7 +592,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.1
+   "sekundi": 2.2
   },
   {
    "uloga": "teren",
@@ -610,7 +610,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.8
+   "sekundi": 1.6
   },
   {
    "uloga": "kancelarija",
@@ -621,15 +621,22 @@
     "140"
    ],
    "tema": "pristup",
-   "odgovor": "Nema odgovora u učitanim dokumentima.",
-   "izvori": [],
+   "odgovor": "Neto plata zidara iznosi 2.650 RSD po m² [1].",
+   "izvori": [
+    "Cenovnik radova 2026",
+    "Godišnji odmori, bolovanja i putni troškovi",
+    "Vodič za nove zaposlene",
+    "Pravilnik o bezbednosti i zdravlju na radu"
+   ],
    "noviji_izvori": [],
-   "zastareli_izvori": [],
+   "zastareli_izvori": [
+    1
+   ],
    "ok": true,
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.5
+   "sekundi": 1.6
   },
   {
    "uloga": "teren",
@@ -647,7 +654,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 1.1
   },
   {
    "uloga": "uprava",
@@ -663,7 +670,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 1.1
   },
   {
    "uloga": "teren",
@@ -678,7 +685,7 @@
     "Godišnji odmori, bolovanja i putni troškovi",
     "Vodič za nove zaposlene",
     "Godišnji odmori, bolovanja i putni troškovi",
-    "Procedura nabavke materijala i usluga"
+    "Vodič za nove zaposlene"
    ],
    "noviji_izvori": [],
    "zastareli_izvori": [],
@@ -686,7 +693,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.6
   },
   {
    "uloga": "teren",
@@ -696,7 +703,7 @@
     "8"
    ],
    "tema": "sinonim",
-   "odgovor": "Poslovođi odmah [2].",
+   "odgovor": "Poslovođi odmah [2].\n",
    "izvori": [
     "Godišnji odmori, bolovanja i putni troškovi",
     "Pravilnik o bezbednosti i zdravlju na radu",
@@ -709,7 +716,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "nema činjenice",
-   "sekundi": 1.3
+   "sekundi": 1.2
   },
   {
    "uloga": "teren",
@@ -719,11 +726,11 @@
     "Milena"
    ],
    "tema": "sinonim",
-   "odgovor": "Milena Stojanović vam daje zaštitnu opremu, uključujući šlem i prsluk [1][3].",
+   "odgovor": "Milena Stojanović [1].",
    "izvori": [
     "Pravilnik o bezbednosti i zdravlju na radu",
-    "Pravilnik o bezbednosti i zdravlju na radu",
     "Vodič za nove zaposlene",
+    "Procedura nabavke materijala i usluga",
     "Procedura nabavke materijala i usluga"
    ],
    "noviji_izvori": [],
@@ -732,7 +739,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.8
+   "sekundi": 1.1
   },
   {
    "uloga": "teren",
@@ -742,19 +749,19 @@
     "Dragan"
    ],
    "tema": "sinonim",
-   "odgovor": "Marko Kovač, vlasnik [1].",
+   "odgovor": "Dragan Mitić, tehnički direktor [1].",
    "izvori": [
     "Procedura nabavke materijala i usluga",
     "Procedura nabavke materijala i usluga",
-    "Vodič za nove zaposlene",
-    "Procedura nabavke materijala i usluga"
+    "Procedura nabavke materijala i usluga",
+    "Vodič za nove zaposlene"
    ],
    "noviji_izvori": [],
    "zastareli_izvori": [],
-   "ok": false,
+   "ok": true,
    "provera_oznacila": false,
    "uz_upozorenje": false,
-   "razlog": "nema činjenice",
+   "razlog": "",
    "sekundi": 1.5
   },
   {
@@ -769,8 +776,8 @@
    "izvori": [
     "Godišnji odmori, bolovanja i putni troškovi",
     "Godišnji odmori, bolovanja i putni troškovi",
-    "Procedura nabavke materijala i usluga",
-    "Godišnji odmori, bolovanja i putni troškovi"
+    "Vodič za nove zaposlene",
+    "Procedura nabavke materijala i usluga"
    ],
    "noviji_izvori": [],
    "zastareli_izvori": [],
@@ -778,7 +785,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.0
+   "sekundi": 1.8
   },
   {
    "uloga": "teren",
@@ -801,7 +808,76 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.8
+   "sekundi": 1.5
+  },
+  {
+   "uloga": "kancelarija",
+   "pitanje": "Ko odobrava nabavku od 2 miliona dinara?",
+   "izvor": "Procedura nabavke",
+   "sadrzi": [
+    "Marko"
+   ],
+   "tema": "opseg",
+   "odgovor": "Marko Kovač, vlasnik [1].",
+   "izvori": [
+    "Procedura nabavke materijala i usluga",
+    "Cenovnik radova 2026",
+    "Vodič za nove zaposlene",
+    "Procedura nabavke materijala i usluga"
+   ],
+   "noviji_izvori": [],
+   "zastareli_izvori": [],
+   "ok": true,
+   "provera_oznacila": false,
+   "uz_upozorenje": false,
+   "razlog": "",
+   "sekundi": 1.5
+  },
+  {
+   "uloga": "teren",
+   "pitanje": "Ko odobrava račun od 20 hiljada dinara?",
+   "izvor": "Procedura nabavke",
+   "sadrzi": [
+    "poslovođa"
+   ],
+   "tema": "opseg",
+   "odgovor": "Poslovođa gradilišta [1].",
+   "izvori": [
+    "Procedura nabavke materijala i usluga",
+    "Godišnji odmori, bolovanja i putni troškovi",
+    "Vodič za nove zaposlene",
+    "Vodič za nove zaposlene"
+   ],
+   "noviji_izvori": [],
+   "zastareli_izvori": [],
+   "ok": true,
+   "provera_oznacila": false,
+   "uz_upozorenje": false,
+   "razlog": "",
+   "sekundi": 1.5
+  },
+  {
+   "uloga": "kancelarija",
+   "pitanje": "Ko odobrava nabavku od 450.000 dinara?",
+   "izvor": "Procedura nabavke",
+   "sadrzi": [
+    "Dragan"
+   ],
+   "tema": "opseg",
+   "odgovor": "Dragan Mitić, tehnički direktor [1].",
+   "izvori": [
+    "Procedura nabavke materijala i usluga",
+    "Vodič za nove zaposlene",
+    "Cenovnik radova 2026",
+    "Procedura nabavke materijala i usluga"
+   ],
+   "noviji_izvori": [],
+   "zastareli_izvori": [],
+   "ok": true,
+   "provera_oznacila": false,
+   "uz_upozorenje": false,
+   "razlog": "",
+   "sekundi": 1.5
   }
  ]
 }

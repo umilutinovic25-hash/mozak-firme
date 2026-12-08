@@ -307,5 +307,32 @@
    "15"
   ],
   "tema": "sinonim"
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Ko odobrava nabavku od 2 miliona dinara?",
+  "izvor": "Procedura nabavke",
+  "sadrzi": [
+   "Marko"
+  ],
+  "tema": "opseg"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Ko odobrava račun od 20 hiljada dinara?",
+  "izvor": "Procedura nabavke",
+  "sadrzi": [
+   "poslovođa"
+  ],
+  "tema": "opseg"
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Ko odobrava nabavku od 450.000 dinara?",
+  "izvor": "Procedura nabavke",
+  "sadrzi": [
+   "Dragan"
+  ],
+  "tema": "opseg"
  }
 ]
