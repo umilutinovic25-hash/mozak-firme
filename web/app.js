@@ -1,4 +1,6 @@
 const $ = (s, el = document) => el.querySelector(s);
+const dmy = (t) => t.replace(/(\d{4})-(\d{2})-(\d{2})/g, "$3.$2.$1.");
+const escd = (s) => dmy(esc(s)); // escaped text with ISO dates shown as dd.mm.yyyy.
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 // authored line icons (one stroke weight), not emoji
 const ICON = {
@@ -79,13 +81,33 @@ async function init() {
     box.append(b);
   }
   if (info.uloga_tokena) box.querySelectorAll("button").forEach((b) => { b.disabled = b.dataset.role !== info.uloga_tokena; });
-  document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
+  const tabButtons = () => [...document.querySelectorAll(".tabs button")].filter((b) => !b.hidden);
+  document.querySelectorAll(".tabs button").forEach((b) => {
+    b.id ||= "t-" + b.dataset.tab;
+    b.setAttribute("aria-controls", b.dataset.tab);
+    document.getElementById(b.dataset.tab)?.setAttribute("aria-labelledby", b.id);
+    b.onclick = () => setTab(b.dataset.tab);
+  });
+  document.querySelectorAll(".tabs button").forEach((b) => (b.tabIndex = b.getAttribute("aria-selected") === "true" ? 0 : -1));
+  arrowNav($(".tabs"), tabButtons, (b) => { setTab(b.dataset.tab, false); b.focus(); });
+  arrowNav(box, () => [...box.querySelectorAll("button:not(:disabled)")], (b) => { setRole(b.dataset.role); b.focus(); });
   setRole(role);
+}
+
+// WAI-ARIA arrow-key pattern for tabs and the role radio group: one tab stop, arrows/Home/End move.
+function arrowNav(container, items, activate) {
+  container.addEventListener("keydown", (e) => {
+    const list = items(), i = list.indexOf(document.activeElement);
+    if (i < 0 || !["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + list.length) % list.length;
+    activate(list[next]);
+  });
 }
 
 function setRole(r) {
   role = r; localSet("uloga", r); history = [];
-  document.querySelectorAll("#roles button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.role === r)));
+  document.querySelectorAll("#roles button").forEach((b) => { b.setAttribute("aria-checked", String(b.dataset.role === r)); b.tabIndex = b.dataset.role === r ? 0 : -1; });
   $("#chat").querySelectorAll(".msg-q,.msg-a").forEach((n) => n.remove());
   $("#empty").hidden = false;
   $("#primeri").innerHTML = PRIMERI[r].map((p) => `<button type="button">${esc(p)}</button>`).join("");
@@ -99,13 +121,14 @@ function setRole(r) {
   if (!$("#izvestaj").hidden) loadReport();
 }
 
-function setTab(t) {
-  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+function setTab(t, focusInput = true) {
+  document.querySelectorAll(".tabs button").forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.tab === t)); b.tabIndex = b.dataset.tab === t ? 0 : -1; });
+  $('.tabs [aria-selected="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
   document.querySelectorAll(".panel").forEach((p) => (p.hidden = p.id !== t));
   if (t === "brifing") loadBrief();
   if (t === "praznine") loadGaps();
   if (t === "izvestaj") loadReport();
-  if (t === "pitaj") $("#q").focus();
+  if (t === "pitaj" && focusInput) $("#q").focus();
 }
 
 /* ---------- ask ---------- */
@@ -193,26 +216,36 @@ function renderAnswer(el, text, done, q) {
     `<p class="fresh">Postoji noviji izvor: <button type="button" class="cite" data-n="${n.n}">${n.n}</button> ${esc(n.doc)}. Proveri da li menja odgovor.</p>`));
   if ((done.zastareli_izvori || []).length) {
     const s0 = done.sources.find((s) => s.n === done.zastareli_izvori[0]);
-    el.insertAdjacentHTML("beforeend", `<p class="fresh">Izvor „${esc(s0.doc)}“ je trebalo proveriti do ${esc(s0.proveriti_do)}${s0.vlasnik ? ` (vlasnik: ${esc(s0.vlasnik)})` : ""}. Podatak je možda zastareo.</p>`);
+    el.insertAdjacentHTML("beforeend", `<p class="fresh">Izvor „${esc(s0.doc)}“ je trebalo proveriti do ${escd(s0.proveriti_do)}${s0.vlasnik ? ` (vlasnik: ${esc(s0.vlasnik)})` : ""}. Podatak je možda zastareo.</p>`);
   }
   const srcs = document.createElement("div");
   srcs.className = "srcs";
-  srcs.innerHTML = done.sources.map((s) => `
-    <details class="src" data-n="${s.n}">
-      <summary><span class="n">[${s.n}]</span><span class="t">${esc(TIP[s.tip] || s.tip || "")}</span><span>${esc(s.doc)}</span>${s.datum ? `<span class="d">${esc(s.datum)}</span>` : ""}${s.zastarelo ? `<span class="t stale">zastarelo</span>` : ""}</summary>
-      <p>${highlight(s.text, s.istaknuto)}</p>
-    </details>`).join("");
+  srcs.innerHTML = groupSources(done.sources).map((g) => {
+    const s = g[0], stale = g.some((x) => x.zastarelo);
+    return `
+    <details class="src" data-ns="${g.map((x) => x.n).join(" ")}">
+      <summary><span class="n">${g.map((x) => `[${x.n}]`).join(" ")}</span><span class="t">${esc(TIP[s.tip] || s.tip || "")}</span><span class="nm">${esc(s.doc)}</span>${s.datum ? `<span class="d">${escd(s.datum)}</span>` : ""}${stale ? `<span class="t stale">zastarelo</span>` : ""}</summary>
+      ${g.map((x) => `<p data-n="${x.n}">${g.length > 1 ? `<span class="pn">[${x.n}]</span> ` : ""}${highlight(x.text, x.istaknuto)}</p>`).join("")}
+    </details>`;
+  }).join("");
   if ((done.ko_zna || []).length) {
     el.insertAdjacentHTML("beforeend", `<p class="who">Ko zna više: ${done.ko_zna.map((p) => `<strong>${esc(p.ime)}</strong> <span>(${esc(p.zasto)})</span>`).join(", ")}</p>`);
   }
   el.append(srcs);
   feedback(el, done.pitanje_id);
   el.querySelectorAll(".cite").forEach((b) => (b.onclick = () => {
-    const d = srcs.querySelector(`.src[data-n="${b.dataset.n}"]`);
+    const d = srcs.querySelector(`.src[data-ns~="${b.dataset.n}"]`);
     if (!d) return;
     d.open = true; d.classList.remove("flash"); void d.offsetWidth; d.classList.add("flash");
     d.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }));
+}
+
+// several passages of one document are one source row: [1] [2] [4] Procedura nabavke
+function groupSources(sources) {
+  const by = new Map();
+  sources.forEach((s) => by.set(s.doc_id, [...(by.get(s.doc_id) || []), s]));
+  return [...by.values()];
 }
 
 /* ---------- briefing ---------- */
@@ -225,19 +258,19 @@ async function loadBrief() {
     const day = (d) => (d === b.datum ? "Danas" : "Sutra");
     box.innerHTML = `
       <h2>Prvo ovo</h2>
-      <div class="focus"><ol>${b.prioriteti.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>
+      <div class="focus"><ol>${b.prioriteti.map((p) => `<li>${escd(p)}</li>`).join("")}</ol>
         <div class="by">${b.prioriteti_izvor === "model" ? "Model je preformulisao stavke iz podataka ispod." : "Redosled po pravilima: prvo ono što kasni, pa današnji rokovi, pa mejlovi bez odgovora."}</div></div>
       <h2>Rokovi i zadaci</h2>
       <div class="list">${b.zadaci.map((t) => `
-        <div class="item"><span class="tag ${t.stanje}">${t.stanje}</span><span>${esc(t.opis)}</span>
-          <span class="meta">${esc(t.projekat)} · ${esc(t.odgovoran)} · rok ${esc(t.rok)}</span></div>`).join("") || `<p class="muted">Nema otvorenih rokova.</p>`}</div>
+        <div class="item"><span class="tag ${t.stanje}">${t.stanje}</span><span>${escd(t.opis)}</span>
+          <span class="meta">${esc(t.projekat)} · ${esc(t.odgovoran)} · rok ${escd(t.rok)}</span></div>`).join("") || `<p class="muted">Nema otvorenih rokova.</p>`}</div>
       <h2>Kalendar</h2>
       <div class="list">${b.dogadjaji.map((e) => `
         <div class="item"><span class="when">${day(e.datum)} ${esc(e.od)}</span><span>${esc(e.naslov)}</span>
           <span class="meta">${esc(e.mesto)} · ${esc(e.ucesnici.join(", "))}</span></div>`).join("") || `<p class="muted">Nema događaja.</p>`}</div>
       ${b.zastareli_dokumenti.length ? `<h2>Dokumenti kojima je istekao rok provere</h2>
       <div class="list">${b.zastareli_dokumenti.map((d) => `<div class="item"><span class="tag kasni">provera</span><span>${esc(d.naziv)}</span>
-        <span class="meta">rok provere ${esc(d.proveriti_do)} · vlasnik ${esc(d.vlasnik || "nije određen")}</span></div>`).join("")}</div>` : ""}
+        <span class="meta">rok provere ${escd(d.proveriti_do)} · vlasnik ${esc(d.vlasnik || "nije određen")}</span></div>`).join("")}</div>` : ""}
       <h2>Mejlovi koji čekaju odgovor</h2>
       <div class="list">${b.mejlovi.map((m) => `
         <div class="item"><span class="when">${esc(m.datum.slice(5, 10).split("-").reverse().join(".") + ".")}</span><span><strong>${esc(m.naslov)}</strong> · ${esc(m.od.split("<")[0])}</span>
@@ -337,7 +370,7 @@ async function loadGaps() {
       <h2>Pitanja na koja firma nema zapisan odgovor</h2>
       <div class="list">${r.praznine.map((g, i) => `
         <div class="item gap"><span class="tag ${g.broj > 1 ? "kasni" : "sutra"}">${g.broj}×</span><span>${esc(g.pitanje)}</span>
-          <span class="meta">Pitali: ${esc(g.uloge.join(", "))} · poslednji put ${esc(g.poslednje.slice(0, 10))}${g.varijante.length > 1 ? " · i kao: " + g.varijante.filter((v) => v !== g.pitanje).map(esc).join(" / ") : ""}</span>
+          <span class="meta">Pitali: ${esc(g.uloge.join(", "))} · poslednji put ${escd(g.poslednje.slice(0, 10))}${g.varijante.length > 1 ? " · i kao: " + g.varijante.filter((v) => v !== g.pitanje).map(esc).join(" / ") : ""}</span>
           <button type="button" class="ghost small" data-i="${i}">Napiši odgovor</button></div>`).join("") || `<p class="muted">Nema otvorenih praznina.</p>`}</div>
       <h2>Odgovori ocenjeni kao nekorisni</h2>
       <div class="list">${r.losi_odgovori.map((b) => `
@@ -397,17 +430,23 @@ $("#upload").onsubmit = async (e) => {
 };
 
 /* ---------- source admin (management) ---------- */
+const ROLE_LABEL = { uprava: "Uprava", kancelarija: "Kancelarija", teren: "Teren" };
+// the type is already the group heading; "CRM P-104: …" keeps only the project name (the code sits on the right)
+const plainName = (n) => n.replace(/^CRM P-\d+:\s*/, "").replace(/^(Kalendar|Mejl|Sastanak):\s*/, "");
+
 function sourceRow(s) {
   const editable = role === "uprava" && (s.tip === "dokument" || s.tip === "sastanak");
   const stale = s.proveriti_do && s.proveriti_do < (window.TODAY || "");
-  if (!editable) return `<li>${esc(s.naziv)}<span>${esc(s.projekat || "")}</span></li>`;
+  if (!editable) return `<li><span class="nm">${escd(plainName(s.naziv))}</span><span>${esc(s.projekat || "")}</span></li>`;
   const box = (r, label) => `<label><input type="checkbox" name="p" value="${r}" ${s.pristup.includes(r) ? "checked" : ""} ${r === "uprava" ? "disabled" : ""}> ${label}</label>`;
-  return `<li class="editable"><div class="src-line"><span>${esc(s.naziv)}</span>
-      <span class="${stale ? "stale-note" : ""}">${s.vlasnik ? esc(s.vlasnik) + " · " : ""}${s.proveriti_do ? "provera do " + esc(s.proveriti_do) : "bez roka provere"}</span>
+  const sees = s.pristup.map((r) => ROLE_LABEL[r] || r).join(", ") + (s.spolja ? " · sme klijentu" : "");
+  return `<li class="editable"><div class="src-line"><span class="nm">${escd(plainName(s.naziv))}</span>
+      <span class="${stale ? "stale-note" : ""}">${s.vlasnik ? esc(s.vlasnik) + " · " : ""}${s.proveriti_do ? "provera do " + escd(s.proveriti_do) : "bez roka provere"}</span>
       ${s.proveriti_do ? `<button type="button" class="ghost small reviewed">Provereno</button>` : ""}</div>
+    <details class="acc"><summary><span>Vide: ${esc(sees)}</span><span class="edit">Izmeni pristup</span></summary>
     <form class="src-edit" data-id="${esc(s.doc_id)}">${box("uprava", "Uprava")}${box("kancelarija", "Kancelarija")}${box("teren", "Teren")}
       <label><input type="checkbox" name="spolja" ${s.spolja ? "checked" : ""}> Sme klijentu</label>
-      <button type="submit" class="ghost small">Sačuvaj pristup</button></form></li>`;
+      <button type="submit" class="ghost small">Sačuvaj pristup</button></form></details></li>`;
 }
 
 async function saveSource(e, f, reviewed = false) {
@@ -429,7 +468,7 @@ async function loadReport() {
     const r = await api("/api/izvestaj?uloga=uprava");
     const roles = Object.entries(r.po_ulozi).map(([k, v]) => `${esc(k)} ${v}`).join(", ");
     box.innerHTML = `
-      <div class="report-head"><h2>Nedelja ${esc(r.od)} – ${esc(r.do)}</h2><button type="button" class="ghost small" id="report-md">Preuzmi kao Markdown</button></div>
+      <div class="report-head"><h2>Nedelja ${escd(r.od)} – ${escd(r.do)}</h2><button type="button" class="ghost small" id="report-md">Preuzmi kao Markdown</button></div>
       <div class="stats">
         <div><strong>${r.pitanja}</strong><span>pitanja${roles ? ` (${roles})` : ""}</span></div>
         <div><strong>${r.odgovoreno}</strong><span>odgovoreno iz izvora</span></div>
@@ -438,15 +477,15 @@ async function loadReport() {
         <div><strong>~${r.procena_sati} h</strong><span>ušteđeno (procena: ${r.minuta_po_pitanju} min po odgovoru)</span></div>
       </div>
       <h2>Kasni</h2>
-      <div class="list">${r.kasni.map((t) => `<div class="item"><span class="tag kasni">kasni</span><span>${esc(t.opis)}</span><span class="meta">${esc(t.projekat)} · ${esc(t.odgovoran)} · rok ${esc(t.rok)}</span></div>`).join("") || `<p class="muted">Ništa ne kasni.</p>`}</div>
+      <div class="list">${r.kasni.map((t) => `<div class="item"><span class="tag kasni">kasni</span><span>${esc(t.opis)}</span><span class="meta">${esc(t.projekat)} · ${esc(t.odgovoran)} · rok ${escd(t.rok)}</span></div>`).join("") || `<p class="muted">Ništa ne kasni.</p>`}</div>
       <h2>Šta ljudi pitaju, a nigde nije zapisano</h2>
       <div class="list">${r.otvorene_praznine.map((g) => `<div class="item"><span class="tag ${g.broj > 1 ? "kasni" : "sutra"}">${g.broj}×</span><span>${esc(g.pitanje)}</span><span class="meta">${esc(g.uloge.join(", "))}</span></div>`).join("") || `<p class="muted">Nema otvorenih praznina.</p>`}</div>
       <h2>Dokumenti za proveru</h2>
-      <div class="list">${r.zastareli_dokumenti.map((d) => `<div class="item"><span class="tag kasni">provera</span><span>${esc(d.naziv)}</span><span class="meta">rok ${esc(d.proveriti_do)} · ${esc(d.vlasnik || "bez vlasnika")}</span></div>`).join("") || `<p class="muted">Svi dokumenti su provereni.</p>`}</div>
+      <div class="list">${r.zastareli_dokumenti.map((d) => `<div class="item"><span class="tag kasni">provera</span><span>${esc(d.naziv)}</span><span class="meta">rok ${escd(d.proveriti_do)} · ${esc(d.vlasnik || "bez vlasnika")}</span></div>`).join("") || `<p class="muted">Svi dokumenti su provereni.</p>`}</div>
       <h2>Dnevnik pristupa (poslednjih 20)</h2>
-      <table class="audit"><thead><tr><th>Vreme</th><th>Uloga</th><th>Akcija</th><th>Ishod</th></tr></thead><tbody>
-      ${(await api("/api/pristup?uloga=uprava")).slice(0, 20).map((x) => `<tr class="${x.ishod}"><td>${esc(x.vreme.slice(5, 16).replace("T", " "))}</td><td>${esc(x.uloga || "—")}</td><td>${esc(x.akcija)}</td><td>${esc(x.ishod === "ok" ? "dozvoljeno" : "odbijeno: " + x.razlog)}</td></tr>`).join("")}
-      </tbody></table>`;
+      <div class="table-wrap"><table class="audit"><thead><tr><th>Vreme</th><th>Uloga</th><th>Akcija</th><th>Ishod</th></tr></thead><tbody>
+      ${(await api("/api/pristup?uloga=uprava")).slice(0, 20).map((x) => `<tr class="${x.ishod}"><td>${esc(x.vreme.slice(8, 10) + "." + x.vreme.slice(5, 7) + ". " + x.vreme.slice(11, 16))}</td><td>${esc(x.uloga || "—")}</td><td>${esc(x.akcija)}</td><td>${esc(x.ishod === "ok" ? "dozvoljeno" : "odbijeno: " + x.razlog)}</td></tr>`).join("")}
+      </tbody></table></div>`;
     $("#report-md").onclick = async () => {
       const res = await fetch("/api/izvestaj?uloga=uprava&format=md", authed());
       const url = URL.createObjectURL(await res.blob());
