@@ -469,7 +469,10 @@ async function loadReport() {
     // test traffic (X-Mozak-Eval) is kept in the log file; here successful eval calls collapse into one counted
     // line, and refused ones stay visible: the header is client-controlled, so it must never hide a refusal
     const rows = await api("/api/pristup?uloga=uprava");
-    const isEval = (x) => x.akcija.startsWith("eval_") && x.ishod === "ok";
+    // only successful READ-ONLY eval calls collapse; anything that changes state (izmena_izvora, ocena, dokument,
+    // sastanak, crm_zadatak, osvezi, odgovor_na_prazninu) or is unknown stays in the table, whatever the header says
+    const READ_ONLY = new Set(["pitanje", "brifing", "nacrt", "izvori", "praznine", "praznine_eval", "izvestaj", "info", "dnevnik_pristupa"]);
+    const isEval = (x) => x.akcija.startsWith("eval_") && x.ishod === "ok" && READ_ONLY.has(x.akcija.slice(5));
     const shown = rows.filter((x) => !isEval(x)).slice(0, 20), hiddenEval = rows.filter(isEval).length;
     const roles = Object.entries(r.po_ulozi).map(([k, v]) => `${esc(k)} ${v}`).join(", ");
     box.innerHTML = `
@@ -491,7 +494,7 @@ async function loadReport() {
       <div class="table-wrap"><table class="audit"><thead><tr><th>Vreme</th><th>Uloga</th><th>Akcija</th><th>Ishod</th></tr></thead><tbody>
       ${shown.map((x) => `<tr class="${x.ishod}"><td>${esc(x.vreme.slice(8, 10) + "." + x.vreme.slice(5, 7) + ". " + x.vreme.slice(11, 16))}</td><td>${esc(x.uloga || "—")}</td><td>${esc(x.akcija)}</td><td>${esc(x.ishod === "ok" ? "dozvoljeno" : "odbijeno: " + x.razlog)}</td></tr>`).join("")}
       </tbody></table></div>
-      ${hiddenEval ? `<p class="muted small-print">Sakriveno ${hiddenEval} uspešnih testnih (eval) poziva iz poslednjih ${rows.length} zahteva. Odbijeni pozivi se uvek prikazuju.</p>` : ""}`;
+      ${hiddenEval ? `<p class="muted small-print">Sakriveno ${hiddenEval} uspešnih testnih (eval) poziva za čitanje iz poslednjih ${rows.length} zahteva. Odbijeni pozivi i svaka izmena se uvek prikazuju.</p>` : ""}`;
     $("#report-md").onclick = async () => {
       const res = await fetch("/api/izvestaj?uloga=uprava&format=md", authed());
       const url = URL.createObjectURL(await res.blob());
