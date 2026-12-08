@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import json
 import logging
 import os
@@ -130,16 +131,23 @@ class RateLimit:
     def allow(self, key: str) -> bool:
         now = self.clock()
         with self._lock:
-            if key not in self._hits and len(self._hits) >= self.max_keys:
-                self._hits = {k: v for k, v in self._hits.items() if v and now - v[-1] < 60}  # forget idle clients
-                if len(self._hits) >= self.max_keys:  # still full of active clients: refuse new ones, never grow
-                    return False
-            q = [t for t in self._hits.get(key, []) if now - t < 60]
+            q = [t for t in self._hits.pop(key, []) if now - t < 60]  # pop + reinsert keeps dict order = recency
             ok = len(q) < self.per_minute
             if ok:
                 q.append(now)
             self._hits[key] = q
+            while len(self._hits) > self.max_keys:  # full: evict the least recently used, never refuse a newcomer
+                self._hits.pop(next(iter(self._hits)))
             return ok
+
+
+def client_key(host: str) -> str:
+    """Rate-limit bucket for an address: IPv6 clients rotate freely inside their /64, so they share one bucket."""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    return str(ipaddress.ip_network(f"{ip}/64", strict=False)) if ip.version == 6 else host
 
 
 class Metrics:
@@ -233,7 +241,7 @@ class Guard(BaseHTTPMiddleware):
                 and int(request.headers["content-length"]) > UPLOAD_LIMIT:
             return self._deny(request, 413, "Fajl je prevelik")
         if self.rate and request.url.path in MODEL_PATHS and not request.state.is_eval \
-                and not self.rate.allow(presented if self.tokens else (request.client.host if request.client else "?")):
+                and not self.rate.allow(presented if self.tokens else client_key(request.client.host if request.client else "?")):
             r = self._deny(request, 429, "Previše pitanja za kratko vreme, sačekaj minut")
             r.headers["Retry-After"] = "30"
             return r

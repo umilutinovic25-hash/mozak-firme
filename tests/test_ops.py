@@ -142,7 +142,16 @@ def test_rate_limit_key_is_not_client_chosen_when_tokens_are_off(brain, tmp_path
     assert codes == [200, 200, 429]  # rotating the header must not mint new buckets
 
 
-def test_rate_limiter_has_a_hard_cap_on_tracked_clients():
-    rl = security.RateLimit(5, clock=lambda: 0.0, max_keys=3)
-    assert [rl.allow(k) for k in "abcd"] == [True, True, True, False]  # table full of active clients: refuse new ones
-    assert rl.allow("a")  # known clients still work
+def test_rate_limiter_full_table_evicts_oldest_instead_of_locking_out_new_clients():
+    t = iter(range(100))
+    rl = security.RateLimit(5, clock=lambda: next(t) * 0.1, max_keys=3)
+    assert all(rl.allow(k) for k in "abcd")  # d is admitted; the least recently used key (a) is evicted
+    assert len(rl._hits) == 3 and "a" not in rl._hits
+    assert rl.allow("e")  # a flood of new keys never blocks a newcomer
+
+
+def test_ipv6_clients_share_a_bucket_per_64_prefix():
+    assert security.client_key("2001:db8:1:2:aaaa:bbbb:cccc:dddd") == security.client_key("2001:db8:1:2::1")
+    assert security.client_key("2001:db8:1:3::1") != security.client_key("2001:db8:1:2::1")
+    assert security.client_key("10.0.0.7") == "10.0.0.7"
+    assert security.client_key("not-an-ip") == "not-an-ip"
