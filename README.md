@@ -67,3 +67,4 @@ Host allow-list, odbijanje tuđeg Origin-a i ne-JSON POST zahteva pre ijednog po
 - Svaki odgovor nosi `X-Request-Id`; odbijanja ga nose i u telu (`zahtev`). Po zahtevu ide jedan JSON red u `mozak.access` log (isti zatvoren skup polja kao dnevnik pristupa: nikad pitanje, telo ni token).
 - Greška modela ne prikazuje interne detalje korisniku; detalj je u logu uz isti `zahtev`.
 - Zavisnosti su zakucane u `requirements.txt` (za razvoj `requirements-dev.txt`); proveru ranjivosti radi `uvx pip-audit -r requirements.txt`.
+- **Limit po klijentu je zaštita od preopterećenja modela, ne od napada.** Radi u procesu: ključ je overen token (ili adresa kad tokena nema, IPv6 po /64), neaktivni se izbacuju, a kad je tabela puna novi dele jednu ograničenu kantu. Pred javnim internetom stavi reverse proxy (nginx/Caddy) sa ograničenjem po adresi i TLS-om; aplikacija tada vidi samo adresu proxy-ja, pa `X-Forwarded-Proto` koristi samo za HSTS.
