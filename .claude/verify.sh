@@ -1,5 +1,6 @@
 #!/bin/sh
 # /verify za Mozak firme: pytest (offline). `full` = + eval/run.py protiv živog servera na :8010 (prepisuje eval/rezultat.json).
+# Za `full` isti MOZAK_EVAL_KLJUC mora biti u okruženju servera i ove komande.
 set -e
 cd "$(dirname "$0")/.."
 .venv/bin/python -m pytest -q

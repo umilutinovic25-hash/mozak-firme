@@ -12,14 +12,14 @@ from conftest import FakeJson
 DAY = date(2026, 11, 4)
 
 
-def make_app(brain, log=None, tokens=None, limit=2):
+def make_app(brain, log=None, tokens=None, limit=2, eval_key=None):
     import tempfile
 
     from brain.security import Admission
 
     tmp = tempfile.mkdtemp()
     return create_app(brain, log, guard=({"testserver"}, tokens or {}, Admission(limit)),
-                      eval_path=os.path.join(tmp, "eval.json"), audit_path=os.path.join(tmp, "pristup.jsonl"))
+                      eval_path=os.path.join(tmp, "eval.json"), audit_path=os.path.join(tmp, "pristup.jsonl"), eval_key=eval_key)
 
 
 def test_corpus_loads_every_source_type():
@@ -625,14 +625,44 @@ def test_management_edits_source_access_and_review(brain, tmp_path):
     assert c.post(f"/api/izvor/{mail}", params={"uloga": "uprava"}, json={"provereno": True}).status_code == 404
 
 
+KEY = "tajna-vrednost-za-eval"
+ASK = {"pitanje": "Koliko iznosi dnevnica?", "uloga": "teren"}
+
+
+def _last_action(c):
+    return c.get("/api/pristup", params={"uloga": "uprava"}).json()[0]["akcija"]
+
+
 def test_eval_traffic_not_logged_as_employee_questions(brain, tmp_path):
     log = gaps.QuestionLog(str(tmp_path / "l.jsonl"))
-    c = TestClient(make_app(brain, log))
-    c.post("/api/pitaj", json={"pitanje": "Koliko iznosi dnevnica?", "uloga": "teren"}, headers={"X-Mozak-Eval": "1"})
+    c = TestClient(make_app(brain, log, eval_key=KEY))
+    c.post("/api/pitaj", json=ASK, headers={"X-Mozak-Eval": KEY})
     assert log.rows() == []
-    assert c.get("/api/pristup", params={"uloga": "uprava"}).json()[-1]["akcija"] == "eval_pitanje"
-    c.post("/api/pitaj", json={"pitanje": "Koliko iznosi dnevnica?", "uloga": "teren"})
-    assert len(log.rows()) == 1
+    assert _last_action(c) == "eval_pitanje"
+    c.post("/api/pitaj", json=ASK)
+    assert len(log.rows()) == 1 and _last_action(c) == "pitanje"
+
+
+def test_eval_header_without_a_configured_key_is_ignored(brain, tmp_path):
+    """Default: no MOZAK_EVAL_KLJUC means nobody can pose as eval traffic (the header would hide questions)."""
+    log = gaps.QuestionLog(str(tmp_path / "l.jsonl"))
+    c = TestClient(make_app(brain, log))
+    c.post("/api/pitaj", json=ASK, headers={"X-Mozak-Eval": "1"})
+    assert len(log.rows()) == 1 and _last_action(c) == "pitanje"
+
+
+@pytest.mark.parametrize("sent", ["1", "", KEY[:-1], KEY + " ", KEY.upper()])
+def test_wrong_eval_key_is_ordinary_traffic(brain, tmp_path, sent):
+    log = gaps.QuestionLog(str(tmp_path / "l.jsonl"))
+    c = TestClient(make_app(brain, log, eval_key=KEY))
+    c.post("/api/pitaj", json=ASK, headers={"X-Mozak-Eval": sent})
+    assert len(log.rows()) == 1 and _last_action(c) == "pitanje"
+
+
+def test_eval_key_never_leaves_the_server(brain, tmp_path):
+    c = TestClient(make_app(brain, gaps.QuestionLog(str(tmp_path / "l.jsonl")), eval_key=KEY))
+    for r in (c.get("/api/info"), c.get("/api/pristup", params={"uloga": "uprava"})):
+        assert KEY not in r.text
 
 
 # ---- personal data ------------------------------------------------------------------
@@ -682,3 +712,8 @@ def test_corpus_checker_flags_real_problems(corpus):
     errors, warnings = pk.check(corpus)
     assert any("gost" in e for e in errors) and any("nije datum" in e for e in errors) and any("crm.json" in e for e in errors)
     assert any("nema vlasnika" in w for w in warnings)
+
+
+def test_short_eval_key_is_refused_at_startup(brain):
+    with pytest.raises(ValueError, match="bar 16"):
+        make_app(brain, eval_key="kratko")

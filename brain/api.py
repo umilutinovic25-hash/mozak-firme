@@ -83,7 +83,7 @@ class OdgovorNaPrazninu(BaseModel):
 
 
 def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, guard: tuple | None = None,
-               eval_path: str | None = None, audit_path: str | None = None) -> FastAPI:
+               eval_path: str | None = None, audit_path: str | None = None, eval_key: str | None = None) -> FastAPI:
     log = log or gaps.QuestionLog(os.path.join(DATA, "pitanja.jsonl"))
     eval_path = eval_path or os.path.join(DATA, "eval-iz-dnevnika.json")  # data/: demo writes stay out of git
     if brain is None:
@@ -93,7 +93,9 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     hosts, tokens, admission = guard or security.settings()
     audit = security.AuditLog(audit_path if audit_path is not None else os.path.join(DATA, "pristup.jsonl"))
     app = FastAPI(title="Mozak firme", docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(security.Guard, hosts=hosts, tokens=tokens, admission=admission, audit=audit)
+    # eval traffic (not logged as employee questions) is recognised only with the secret key; unset = never
+    key = security.check_eval_key(eval_key if eval_key is not None else os.getenv("MOZAK_EVAL_KLJUC"))  # fails at startup
+    app.add_middleware(security.Guard, hosts=hosts, tokens=tokens, admission=admission, audit=audit, eval_key=key)
     app.state.brain, app.state.admission = brain, admission
 
     def role_or_400(request: Request, uloga: str | None) -> str:
@@ -118,7 +120,7 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     @app.post("/api/pitaj")
     def pitaj(request: Request, p: Pitanje):
         role = role_or_400(request, p.uloga)
-        is_eval = request.headers.get("x-mozak-eval") == "1"
+        is_eval = request.state.is_eval
 
         def sse():
             try:

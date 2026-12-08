@@ -37,6 +37,7 @@ DocuMind se očekuje u `~/documind`; druga lokacija se zadaje sa `DOCUMIND_PATH`
 | `MOZAK_DANAS` | `2026-11-04` | dan demoa (`danas` = pravi današnji datum) |
 | `MOZAK_CORPUS` / `MOZAK_DATA` | `corpus` / `data` | izvori / indeks i dnevnik pitanja |
 | `MOZAK_TOKENI` | — | `token:uloga,…`: uloga dolazi iz tokena (bez toga je demo sa biranjem uloge) |
+| `MOZAK_EVAL_KLJUC` | — | tajni ključ (bar 16 znakova) koji evaluacija šalje u `X-Mozak-Eval`; bez njega zaglavlje ne znači ništa i svaki poziv je običan saobraćaj. Isti ključ mora biti u okruženju servera i `eval/run.py` |
 | `MOZAK_PORT` / `MOZAK_HOSTS` | `8010` / — | dozvoljeni Host zaglavlja (zaštita od DNS rebinding-a) |
 | `MOZAK_MAX_ISTOVREMENO` | `2` | najviše poziva modela u toku; višak dobija 503 + Retry-After |
 | `MOZAK_LLM` | `gemma3:4b` | model za zapisnike i nacrte (JSON) |
@@ -48,7 +49,7 @@ Host allow-list, odbijanje tuđeg Origin-a i ne-JSON POST zahteva pre ijednog po
 
 ## Provere
 - `.venv/bin/python -m pytest -q`: 57 testova bez modela i mreže.
-- `.venv/bin/python eval/nacrti_i_zapisnici.py`: nacrti (0 curenja internih podataka spoljnim primaocima, 90% rečenica potvrđeno) i zapisnik (projekat i 2/2 zadatka). Zahtevi evaluacije šalju `X-Mozak-Eval: 1` i ne upisuju se kao pitanja zaposlenih.
+- `.venv/bin/python eval/nacrti_i_zapisnici.py`: nacrti (0 curenja internih podataka spoljnim primaocima, 90% rečenica potvrđeno) i zapisnik (projekat i 2/2 zadatka). Zahtevi evaluacije šalju `X-Mozak-Eval: <MOZAK_EVAL_KLJUC>` i ne upisuju se kao pitanja zaposlenih; u dnevniku pristupa ostaju kao `eval_*`. Bez postavljenog ključa evaluacija odbija da radi.
 - `.venv/bin/python eval/run.py`: 36 pitanja (+ slučajevi nastali iz zatvorenih praznina u `data/eval-iz-dnevnika.json`); poslednje: 34/36, padaju dva svakodnevna pitanja gde gemma3:4b loše zaključuje (raspon 50.000–500.000, bolovanje). Ranije 30 na pravom modelu (tabele, opšte naspram projekta, ljudi, svežina, 8 pitanja koja uloga ne sme da zna ili firma nema). Sa gemma3:4b: 30/30 u tri uzastopna pokretanja (pre opšteg prioriteta 29/30); jedno spašeno upozorenjem o novijem izvoru; provera citata ne označava nijedan tačan odgovor (0/22).
 - `NODE_PATH=<folder sa playwright> node scripts/mobile-check.mjs <izlaz>`: širina telefona, bez horizontalnog skrola.
 

@@ -12,6 +12,8 @@ import time
 
 import httpx
 
+import kljuc
+
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8010"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -19,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def ask(q: str, role: str) -> tuple[str, dict]:
     text, done = [], {}
     with httpx.stream("POST", f"{BASE}/api/pitaj", json={"pitanje": q, "uloga": role},
-                      headers={"X-Mozak-Eval": "1"}, timeout=300) as r:
+                      headers=kljuc.headers(), timeout=300) as r:
         event = None
         for line in r.iter_lines():
             if line.startswith("event: "):

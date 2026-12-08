@@ -112,17 +112,38 @@ class AuditLog:
             return [json.loads(line) for line in f.readlines()[-n:]][::-1]
 
 
+EVAL_KEY_MIN = 16
+
+
+def check_eval_key(key: str | None) -> str | None:
+    """MOZAK_EVAL_KLJUC: empty/unset = eval traffic is not recognised at all (the safe default)."""
+    key = (key or "").strip() or None
+    if key and len(key) < EVAL_KEY_MIN:
+        raise ValueError(f"MOZAK_EVAL_KLJUC mora imati bar {EVAL_KEY_MIN} znakova")
+    return key
+
+
+def is_eval_request(request: Request, key: str | None) -> bool:
+    """X-Mozak-Eval is client-controlled, so it only counts when it carries the server's secret key.
+    Without a configured key nothing is eval traffic, so the header can never hide a question or an access."""
+    sent = request.headers.get("x-mozak-eval")
+    return bool(key and sent is not None and hmac.compare_digest(sent.encode(), key.encode()))
+
+
 class Guard(BaseHTTPMiddleware):
-    def __init__(self, app, hosts: set[str], tokens: dict[str, str], admission: Admission, audit: AuditLog | None = None):
+    def __init__(self, app, hosts: set[str], tokens: dict[str, str], admission: Admission, audit: AuditLog | None = None,
+                 eval_key: str | None = None):
         super().__init__(app)
         self.hosts, self.tokens, self.admission = hosts, tokens, admission
         self.audit = audit or AuditLog(None)
+        self.eval_key = check_eval_key(eval_key)
 
     async def dispatch(self, request: Request, call_next):
+        request.state.is_eval = is_eval_request(request, self.eval_key)
         response = await self._dispatch(request, call_next)
         path = request.url.path
         if path.startswith("/api/"):
-            action = ("eval_" if request.headers.get("x-mozak-eval") == "1" else "") + (ACTIONS.get(path) or ("ocena" if path.startswith("/api/ocena/") else "izmena_izvora" if path.startswith("/api/izvor/") else "nepoznato"))
+            action = ("eval_" if request.state.is_eval else "") + (ACTIONS.get(path) or ("ocena" if path.startswith("/api/ocena/") else "izmena_izvora" if path.startswith("/api/izvor/") else "nepoznato"))
             role = getattr(request.state, "token_role", None) or request.query_params.get("uloga") or getattr(request.state, "body_role", None)
             self.audit.write(action=action, role=role, status=response.status_code, request_id=request.state.request_id)
         return response
