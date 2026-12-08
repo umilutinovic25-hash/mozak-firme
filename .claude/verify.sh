@@ -3,6 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 .venv/bin/python -m pytest -q
+.venv/bin/python eval/gate.py
 if [ "$1" = "full" ]; then
   if ! curl -sf --max-time 5 -o /dev/null http://127.0.0.1:8010/; then
     echo "eval preskočen: server nije na :8010 (ollama serve + pokreni app, vidi README)"; exit 2

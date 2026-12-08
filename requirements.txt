@@ -7,3 +7,4 @@ mcp
 pypdf
 python-multipart
 ocrmac; sys_platform == "darwin"
+hypothesis  # property testovi (tests/test_properties.py)
