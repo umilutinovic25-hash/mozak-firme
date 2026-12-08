@@ -466,6 +466,11 @@ async function loadReport() {
   const box = $("#izvestaj-body");
   try {
     const r = await api("/api/izvestaj?uloga=uprava");
+    // test traffic (X-Mozak-Eval) is kept in the log file; here successful eval calls collapse into one counted
+    // line, and refused ones stay visible: the header is client-controlled, so it must never hide a refusal
+    const rows = await api("/api/pristup?uloga=uprava");
+    const isEval = (x) => x.akcija.startsWith("eval_") && x.ishod === "ok";
+    const shown = rows.filter((x) => !isEval(x)).slice(0, 20), hiddenEval = rows.filter(isEval).length;
     const roles = Object.entries(r.po_ulozi).map(([k, v]) => `${esc(k)} ${v}`).join(", ");
     box.innerHTML = `
       <div class="report-head"><h2>Nedelja ${escd(r.od)} – ${escd(r.do)}</h2><button type="button" class="ghost small" id="report-md">Preuzmi kao Markdown</button></div>
@@ -484,8 +489,9 @@ async function loadReport() {
       <div class="list">${r.zastareli_dokumenti.map((d) => `<div class="item"><span class="tag kasni">provera</span><span>${esc(d.naziv)}</span><span class="meta">rok ${escd(d.proveriti_do)} · ${esc(d.vlasnik || "bez vlasnika")}</span></div>`).join("") || `<p class="muted">Svi dokumenti su provereni.</p>`}</div>
       <h2>Dnevnik pristupa (poslednjih 20)</h2>
       <div class="table-wrap"><table class="audit"><thead><tr><th>Vreme</th><th>Uloga</th><th>Akcija</th><th>Ishod</th></tr></thead><tbody>
-      ${(await api("/api/pristup?uloga=uprava")).slice(0, 20).map((x) => `<tr class="${x.ishod}"><td>${esc(x.vreme.slice(8, 10) + "." + x.vreme.slice(5, 7) + ". " + x.vreme.slice(11, 16))}</td><td>${esc(x.uloga || "—")}</td><td>${esc(x.akcija)}</td><td>${esc(x.ishod === "ok" ? "dozvoljeno" : "odbijeno: " + x.razlog)}</td></tr>`).join("")}
-      </tbody></table></div>`;
+      ${shown.map((x) => `<tr class="${x.ishod}"><td>${esc(x.vreme.slice(8, 10) + "." + x.vreme.slice(5, 7) + ". " + x.vreme.slice(11, 16))}</td><td>${esc(x.uloga || "—")}</td><td>${esc(x.akcija)}</td><td>${esc(x.ishod === "ok" ? "dozvoljeno" : "odbijeno: " + x.razlog)}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${hiddenEval ? `<p class="muted small-print">Sakriveno ${hiddenEval} uspešnih testnih (eval) poziva iz poslednjih ${rows.length} zahteva. Odbijeni pozivi se uvek prikazuju.</p>` : ""}`;
     $("#report-md").onclick = async () => {
       const res = await fetch("/api/izvestaj?uloga=uprava&format=md", authed());
       const url = URL.createObjectURL(await res.blob());
