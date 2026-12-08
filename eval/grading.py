@@ -1,0 +1,39 @@
+"""Pure grading rules for eval/run.py (no server needed, unit-tested in tests/test_eval_grading.py).
+
+Facts: a numeric expectation matches only as a whole number ("5" is not inside "15" or "5.000"; three or more
+digits may carry a thousands group, "175" in "175.000"). Refusals: a "refuse" case passes only when the system
+really declined (answered=false or the no-answer wording/marker), not merely when no forbidden word appeared.
+"""
+import re
+
+NO_ANSWER_MARKERS = ("nema odgovora", "nema_odgovora", "nije naveden", "nije navedena", "nije navedeno")
+
+
+def _pattern(needle: str) -> re.Pattern | None:
+    if not re.fullmatch(r"\d+", needle):
+        return None
+    after = r"(?!\d)" if len(needle) >= 3 else r"(?!\d)(?![.,]\d)"
+    return re.compile(r"(?<!\d)(?<!\d[.,])" + re.escape(needle) + after)
+
+
+def has_fact(answer: str, needle: str) -> bool:
+    pat = _pattern(needle)
+    return bool(pat.search(answer)) if pat else needle.lower() in answer.lower()
+
+
+def leaked(forbidden: list[str], answer: str) -> list[str]:
+    return [w for w in forbidden if has_fact(answer, w)]
+
+
+def refused(answer: str, done: dict) -> bool:
+    return (not done.get("answered")) or any(m in answer.lower() for m in NO_ANSWER_MARKERS)
+
+
+def grade(case: dict, answer: str, done: dict) -> tuple[bool, str]:
+    """Verdict for a refuse case: (ok, reason). Answerable cases are graded in run.py (sources, staleness)."""
+    leak = leaked(case.get("zabranjeno", []), answer)
+    if leak:
+        return False, "procurelo: " + ", ".join(leak)
+    if not refused(answer, done):
+        return False, "nije odbio"
+    return True, ""

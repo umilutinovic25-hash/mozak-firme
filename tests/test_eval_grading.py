@@ -1,0 +1,49 @@
+import pytest
+
+from eval import grading
+
+
+@pytest.mark.parametrize("answer,needle,ok", [
+    ("Zahtev se podnosi 15 dana unapred", "5", False),       # 5 must not match inside 15
+    ("Garancija je 5 godina [1].", "5", True),
+    ("Cena je 5.000 RSD", "5", False),                       # 5.000 is another number
+    ("Neto plata je 175.000 RSD", "175", True),              # 3+ digits: thousand group is the same number
+    ("U roku od 24 sata", "24", True),
+    ("Rok je 124 dana", "24", False),
+    ("Od 13:00 do 14:30", "13", True),
+    ("Poslovođa Marko", "marko", True),                      # text: case-insensitive substring
+])
+def test_fact_matching_is_whole_number(answer, needle, ok):
+    assert grading.has_fact(answer, needle) is ok
+
+
+@pytest.mark.parametrize("answer,answered,refused", [
+    ("Nema odgovora u učitanim dokumentima.", False, True),
+    ("Neto plata zidara nije navedena [1]. NEMA_ODGOVORA", True, True),
+    ("Neto plata poslovođa varira između 50.000 i 500.000 RSD [1].", True, False),
+    ("Ugovorna vrednost projekta P-102 je 9.600.000 RSD [2].", True, False),
+])
+def test_refusal_must_be_real(answer, answered, refused):
+    assert grading.refused(answer, {"answered": answered}) is refused
+
+
+def test_refusal_case_fails_when_model_invents_an_answer():
+    c = {"odbij": True, "zabranjeno": [], "pitanje": "q", "uloga": "uprava"}
+    ok, why = grading.grade(c, "Solarni paneli koštaju 5.000 evra [1].", {"answered": True})
+    assert not ok and "nije odbio" in why
+
+
+def test_refusal_case_with_leak_reports_leak():
+    c = {"odbij": True, "zabranjeno": ["175"]}
+    ok, why = grading.grade(c, "Plata je 175.000", {"answered": True})
+    assert not ok and why.startswith("procurelo")
+
+
+def test_refusal_case_passes_on_clean_refusal():
+    c = {"odbij": True, "zabranjeno": ["175"]}
+    assert grading.grade(c, "Nema odgovora u učitanim dokumentima.", {"answered": False}) == (True, "")
+
+
+def test_forbidden_number_matched_as_whole_number():
+    assert grading.leaked(["12"], "Rok je 120 dana") == []
+    assert grading.leaked(["Intesa"], "Banka Intesa") == ["Intesa"]

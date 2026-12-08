@@ -86,6 +86,9 @@ class BrainRag(Rag):
         "(pravilo o kvaru mašine ne važi za pitanje o nabavci mašine). "
         "Kad izvor navodi rok ili više mogućnosti, navedi sve što kaže, "
         "istim rečima.\n"
+        "Odgovori samo ako izvor govori o onome što se pita. Ako se pita za podatak kojeg u izvorima nema "
+        "(plata, ugovorna kazna, banka, telefon), a izvori govore o nečem drugom (nabavka, vrednost ugovora, "
+        "radni nalog), ne odgovaraj o toj drugoj temi: odgovori NEMA_ODGOVORA.\n"
     )
 
     def __init__(self, *args, **kwargs):
