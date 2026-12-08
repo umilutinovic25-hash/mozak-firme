@@ -82,6 +82,10 @@ class BrainRag(Rag):
     extra_rules = (
         "Uz svaki izvor piše njegov tip i datum. Ako se izvori razlikuju o istoj stvari, važi NOVIJI izvor; "
         "tada u odgovoru kratko navedi i šta kaže stariji izvor.\n"
+        "Izvor čiji naslov i tema odgovaraju pitanju ima prednost nad izvorom koji samo pominje srodnu stvar "
+        "(pravilo o kvaru mašine ne važi za pitanje o nabavci mašine). "
+        "Kad izvor navodi rok ili više mogućnosti, navedi sve što kaže, "
+        "istim rečima.\n"
     )
 
     def __init__(self, *args, **kwargs):

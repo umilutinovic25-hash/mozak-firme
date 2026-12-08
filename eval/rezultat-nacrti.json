@@ -7,7 +7,8 @@
    "spoljni": true,
    "ocene": {
     "ok": 5,
-    "dopuniti": 1
+    "dopuniti": 1,
+    "uctivost": 1
    },
    "potvrdjeno_udeo": 1.0,
    "curenje": []
@@ -27,7 +28,7 @@
    "mejl": "m5",
    "spoljni": true,
    "ocene": {
-    "ok": 3,
+    "ok": 2,
     "dopuniti": 3,
     "uctivost": 1
    },
@@ -38,8 +39,7 @@
    "mejl": "m6",
    "spoljni": false,
    "ocene": {
-    "uctivost": 2,
-    "ok": 2,
+    "ok": 3,
     "dopuniti": 1
    },
    "potvrdjeno_udeo": 1.0,
