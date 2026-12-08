@@ -142,12 +142,24 @@ def test_rate_limit_key_is_not_client_chosen_when_tokens_are_off(brain, tmp_path
     assert codes == [200, 200, 429]  # rotating the header must not mint new buckets
 
 
-def test_rate_limiter_full_table_evicts_oldest_instead_of_locking_out_new_clients():
-    t = iter(range(100))
-    rl = security.RateLimit(5, clock=lambda: next(t) * 0.1, max_keys=3)
-    assert all(rl.allow(k) for k in "abcd")  # d is admitted; the least recently used key (a) is evicted
-    assert len(rl._hits) == 3 and "a" not in rl._hits
-    assert rl.allow("e")  # a flood of new keys never blocks a newcomer
+def test_full_table_keeps_active_history_and_shares_one_limited_overflow_bucket():
+    rl = security.RateLimit(2, clock=lambda: 0.0, max_keys=2)
+    assert rl.allow("a") and rl.allow("a") and not rl.allow("a")  # a is at its limit
+    assert rl.allow("b")
+    # table is full of ACTIVE clients: a flood of new keys must not reset a's history ...
+    flood = [rl.allow(f"new{i}") for i in range(30)]
+    assert not rl.allow("a")
+    # ... and the newcomers share one bucket with its own (larger) limit instead of minting buckets
+    assert flood.count(True) == rl.overflow_limit and len(rl._hits) <= 3
+
+
+def test_idle_clients_are_evicted_before_anything_is_refused():
+    t = [0.0]
+    rl = security.RateLimit(2, clock=lambda: t[0], max_keys=2)
+    rl.allow("a"); rl.allow("b")
+    t[0] = 120  # both idle now
+    assert rl.allow("c") and rl.allow("c") and not rl.allow("c")  # a real bucket for c, not the overflow one
+    assert "c" in rl._hits
 
 
 def test_ipv6_clients_share_a_bucket_per_64_prefix():

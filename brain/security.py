@@ -126,18 +126,26 @@ class RateLimit:
         if not isinstance(per_minute, int) or per_minute < 1:
             raise ValueError("MOZAK_LIMIT_MINUT mora biti ceo broj >= 1")
         self.per_minute, self.clock, self.max_keys = per_minute, clock, max_keys
+        self.overflow_limit = per_minute * 10  # shared by every newcomer while the table is full of active clients
         self._hits, self._lock = {}, threading.Lock()
 
     def allow(self, key: str) -> bool:
         now = self.clock()
         with self._lock:
-            q = [t for t in self._hits.pop(key, []) if now - t < 60]  # pop + reinsert keeps dict order = recency
-            ok = len(q) < self.per_minute
+            if key not in self._hits and len(self._hits) >= self.max_keys:
+                self._hits = {k: v for k, v in self._hits.items() if v and now - v[-1] < 60}  # drop only idle clients
+                if len(self._hits) >= self.max_keys:
+                    # full of active clients: active histories stay untouched; newcomers share one limited bucket
+                    key, limit = "__overflow__", self.overflow_limit
+                else:
+                    limit = self.per_minute
+            else:
+                limit = self.overflow_limit if key == "__overflow__" else self.per_minute
+            q = [t for t in self._hits.get(key, []) if now - t < 60]
+            ok = len(q) < limit
             if ok:
                 q.append(now)
             self._hits[key] = q
-            while len(self._hits) > self.max_keys:  # full: evict the least recently used, never refuse a newcomer
-                self._hits.pop(next(iter(self._hits)))
             return ok
 
 
