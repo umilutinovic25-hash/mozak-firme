@@ -466,14 +466,6 @@ async function loadReport() {
   const box = $("#izvestaj-body");
   try {
     const r = await api("/api/izvestaj?uloga=uprava");
-    // test traffic (X-Mozak-Eval) is kept in the log file; here successful eval calls collapse into one counted
-    // line, and refused ones stay visible: the header is client-controlled, so it must never hide a refusal
-    const rows = await api("/api/pristup?uloga=uprava");
-    // only successful READ-ONLY eval calls collapse; anything that changes state (izmena_izvora, ocena, dokument,
-    // sastanak, crm_zadatak, osvezi, odgovor_na_prazninu) or is unknown stays in the table, whatever the header says
-    const READ_ONLY = new Set(["pitanje", "brifing", "nacrt", "izvori", "praznine", "praznine_eval", "izvestaj", "info", "dnevnik_pristupa"]);
-    const isEval = (x) => x.akcija.startsWith("eval_") && x.ishod === "ok" && READ_ONLY.has(x.akcija.slice(5));
-    const shown = rows.filter((x) => !isEval(x)).slice(0, 20), hiddenEval = rows.filter(isEval).length;
     const roles = Object.entries(r.po_ulozi).map(([k, v]) => `${esc(k)} ${v}`).join(", ");
     box.innerHTML = `
       <div class="report-head"><h2>Nedelja ${escd(r.od)} – ${escd(r.do)}</h2><button type="button" class="ghost small" id="report-md">Preuzmi kao Markdown</button></div>
@@ -490,16 +482,57 @@ async function loadReport() {
       <div class="list">${r.otvorene_praznine.map((g) => `<div class="item"><span class="tag ${g.broj > 1 ? "kasni" : "sutra"}">${g.broj}×</span><span>${esc(g.pitanje)}</span><span class="meta">${esc(g.uloge.join(", "))}</span></div>`).join("") || `<p class="muted">Nema otvorenih praznina.</p>`}</div>
       <h2>Dokumenti za proveru</h2>
       <div class="list">${r.zastareli_dokumenti.map((d) => `<div class="item"><span class="tag kasni">provera</span><span>${esc(d.naziv)}</span><span class="meta">rok ${escd(d.proveriti_do)} · ${esc(d.vlasnik || "bez vlasnika")}</span></div>`).join("") || `<p class="muted">Svi dokumenti su provereni.</p>`}</div>
-      <h2>Dnevnik pristupa (poslednjih 20)</h2>
-      <div class="table-wrap"><table class="audit"><thead><tr><th>Vreme</th><th>Uloga</th><th>Akcija</th><th>Ishod</th></tr></thead><tbody>
-      ${shown.map((x) => `<tr class="${x.ishod}"><td>${esc(x.vreme.slice(8, 10) + "." + x.vreme.slice(5, 7) + ". " + x.vreme.slice(11, 16))}</td><td>${esc(x.uloga || "—")}</td><td>${esc(x.akcija)}</td><td>${esc(x.ishod === "ok" ? "dozvoljeno" : "odbijeno: " + x.razlog)}</td></tr>`).join("")}
-      </tbody></table></div>
-      ${hiddenEval ? `<p class="muted small-print">Sakriveno ${hiddenEval} uspešnih testnih (eval) poziva za čitanje iz poslednjih ${rows.length} zahteva. Odbijeni pozivi i svaka izmena se uvek prikazuju.</p>` : ""}`;
+      <h2>Dnevnik pristupa</h2>
+      <div id="audit-box"></div>`;
+    loadAudit();
     $("#report-md").onclick = async () => {
       const res = await fetch("/api/izvestaj?uloga=uprava&format=md", authed());
       const url = URL.createObjectURL(await res.blob());
       const a = Object.assign(document.createElement("a"), { href: url, download: `izvestaj-${r.do}.md` });
       a.click(); URL.revokeObjectURL(url);
+    };
+  } catch (err) {
+    box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+  }
+}
+
+/* ---------- access log (filters + CSV) ---------- */
+const AUDIT_FILTERS = { ishod: "", akcija: "", od: "", do: "" };
+async function loadAudit() {
+  const box = $("#audit-box");
+  if (!box) return;
+  const qs = new URLSearchParams({ uloga: "uprava", limit: "200" });
+  Object.entries(AUDIT_FILTERS).forEach(([k, v]) => v && qs.set(k, v));
+  try {
+    const rows = await api("/api/pristup?" + qs);
+    // test traffic (X-Mozak-Eval) is kept in the log file; here successful READ-ONLY eval calls collapse into one counted
+    // line. Refused ones and anything that changes state stay visible: the header is client-controlled.
+    const READ_ONLY = new Set(["pitanje", "brifing", "nacrt", "izvori", "praznine", "praznine_eval", "izvestaj", "info", "dnevnik_pristupa"]);
+    const isEval = (x) => x.akcija.startsWith("eval_") && x.ishod === "ok" && READ_ONLY.has(x.akcija.slice(5));
+    const shown = rows.filter((x) => !isEval(x)).slice(0, 20), hiddenEval = rows.filter(isEval).length;
+    const actions = ["pitanje", "brifing", "nacrt", "sastanak", "dokument", "izmena_izvora", "ocena", "izvestaj", "dnevnik_pristupa"];
+    const opt = (v, label, cur) => `<option value="${v}" ${cur === v ? "selected" : ""}>${label}</option>`;
+    box.innerHTML = `
+      <div class="audit-filters">
+        <label>Ishod <select id="af-ishod">${opt("", "svi", AUDIT_FILTERS.ishod)}${opt("ok", "dozvoljeno", AUDIT_FILTERS.ishod)}${opt("odbijeno", "odbijeno", AUDIT_FILTERS.ishod)}</select></label>
+        <label>Akcija <select id="af-akcija">${opt("", "sve", AUDIT_FILTERS.akcija)}${actions.map((a) => opt(a, a, AUDIT_FILTERS.akcija)).join("")}</select></label>
+        <label>Od <input type="date" id="af-od" value="${esc(AUDIT_FILTERS.od)}"></label>
+        <label>Do <input type="date" id="af-do" value="${esc(AUDIT_FILTERS.do)}"></label>
+        <button type="button" class="ghost small" id="audit-csv">Preuzmi CSV</button>
+      </div>
+      <div class="table-wrap"><table class="audit"><thead><tr><th>Vreme</th><th>Uloga</th><th>Akcija</th><th>Ishod</th></tr></thead><tbody>
+      ${shown.map((x) => `<tr class="${x.ishod}"><td>${esc(x.vreme.slice(8, 10) + "." + x.vreme.slice(5, 7) + ". " + x.vreme.slice(11, 16))}</td><td>${esc(x.uloga || "—")}</td><td>${esc(x.akcija)}</td><td>${esc(x.ishod === "ok" ? "dozvoljeno" : "odbijeno: " + x.razlog)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nema zapisa za ove filtere.</td></tr>`}
+      </tbody></table></div>
+      ${hiddenEval ? `<p class="muted small-print">Sakriveno ${hiddenEval} uspešnih testnih (eval) poziva za čitanje. Odbijeni pozivi i svaka izmena se uvek prikazuju.</p>` : ""}`;
+    const bind = (id, key) => { $(id).onchange = (e) => { AUDIT_FILTERS[key] = e.target.value; loadAudit(); }; };
+    bind("#af-ishod", "ishod"); bind("#af-akcija", "akcija"); bind("#af-od", "od"); bind("#af-do", "do");
+    $("#audit-csv").onclick = async () => {
+      qs.set("format", "csv"); qs.set("limit", "5000");
+      const res = await fetch("/api/pristup?" + qs, authed());
+      if (!res.ok) return;
+      const url = URL.createObjectURL(await res.blob());
+      Object.assign(document.createElement("a"), { href: url, download: "dnevnik-pristupa.csv" }).click();
+      URL.revokeObjectURL(url);
     };
   } catch (err) {
     box.innerHTML = `<p class="error">${esc(err.message)}</p>`;

@@ -6,7 +6,7 @@ import logging
 import os
 from datetime import date
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 import httpx
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -224,9 +224,16 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         return r
 
     @app.get("/api/pristup")
-    def pristup(request: Request, uloga: str | None = None):
+    def pristup(request: Request, uloga: str | None = None, akcija: str | None = Query(None, max_length=40, pattern=r"^[a-z_]+$"),
+                ishod: str | None = Query(None, pattern=r"^(ok|odbijeno)$"), za: str | None = Query(None, pattern=r"^(uprava|kancelarija|teren)$"),
+                od: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), do: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+                limit: int = Query(200, ge=1, le=5000), format: str = Query("json", pattern=r"^(json|csv)$")):
         management_only(request, uloga)
-        return audit.tail()
+        rows = audit.query(limit, akcija, ishod, za, od, do)
+        if format == "csv":
+            return PlainTextResponse(security.audit_csv(rows), media_type="text/csv; charset=utf-8",
+                                     headers={"Content-Disposition": 'attachment; filename="dnevnik-pristupa.csv"'})
+        return rows
 
     @app.post("/api/dokument")
     async def dokument(request: Request, fajl: UploadFile = File(...), naslov: str = Form(..., min_length=3, max_length=120),

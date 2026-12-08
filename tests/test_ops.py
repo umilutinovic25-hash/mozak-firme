@@ -167,3 +167,46 @@ def test_ipv6_clients_share_a_bucket_per_64_prefix():
     assert security.client_key("2001:db8:1:3::1") != security.client_key("2001:db8:1:2::1")
     assert security.client_key("10.0.0.7") == "10.0.0.7"
     assert security.client_key("not-an-ip") == "not-an-ip"
+
+
+def _seed_audit(c):
+    h = {"Authorization": "Bearer " + "t" * 20}
+    c.get("/api/info", headers=h)
+    c.get("/api/info")                                   # refused: 401
+    c.post("/api/pitaj", json=ASK, headers=h)
+    return h
+
+
+def test_audit_filters_by_action_outcome_and_limit(brain, tmp_path):
+    c = client(brain, tmp_path, tokens={"t" * 20: "uprava"})
+    h = _seed_audit(c)
+    rows = c.get("/api/pristup", headers=h).json()
+    assert {r["akcija"] for r in rows} >= {"info", "pitanje"}
+    only = c.get("/api/pristup", params={"akcija": "info", "ishod": "odbijeno"}, headers=h).json()
+    assert only and all(r["akcija"] == "info" and r["ishod"] == "odbijeno" for r in only)
+    assert len(c.get("/api/pristup", params={"limit": 1}, headers=h).json()) == 1
+    assert c.get("/api/pristup", params={"ishod": "nesto"}, headers=h).status_code == 422
+    assert c.get("/api/pristup", params={"od": "nije-datum"}, headers=h).status_code == 422
+
+
+def test_audit_date_range_filters(brain, tmp_path):
+    c = client(brain, tmp_path, tokens={"t" * 20: "uprava"})
+    h = _seed_audit(c)
+    assert c.get("/api/pristup", params={"od": "2999-01-01"}, headers=h).json() == []
+    assert c.get("/api/pristup", params={"do": "2000-01-01"}, headers=h).json() == []
+    assert c.get("/api/pristup", params={"od": "2000-01-01", "do": "2999-01-01"}, headers=h).json()
+
+
+def test_audit_csv_export_has_closed_columns_and_no_formula_injection(brain, tmp_path):
+    c = client(brain, tmp_path, tokens={"t" * 20: "uprava"})
+    h = _seed_audit(c)
+    r = c.get("/api/pristup", params={"format": "csv"}, headers=h)
+    assert r.headers["content-type"].startswith("text/csv") and "attachment" in r.headers["content-disposition"]
+    head, *lines = r.text.strip().splitlines()
+    assert head == "vreme,zahtev,akcija,uloga,ishod,razlog,status" and lines
+    assert security.csv_safe("=1+1") == "'=1+1" and security.csv_safe("+x") == "'+x" and security.csv_safe("ok") == "ok"
+
+
+def test_audit_still_management_only(brain, tmp_path):
+    c = client(brain, tmp_path, tokens={"a" * 20: "teren"})
+    assert c.get("/api/pristup", params={"format": "csv"}, headers={"Authorization": "Bearer " + "a" * 20}).status_code == 403

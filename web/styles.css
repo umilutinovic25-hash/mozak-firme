@@ -250,3 +250,7 @@ main { max-width: 900px; margin: 0 auto; padding: 24px; }
 .sources .ghost.small { padding: 3px 10px; font-size: 12px; }
 .who { margin: 10px 0 0; font-size: 13px; }
 .who span { color: var(--muted); }
+
+.audit-filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin: 0 0 10px; font-size: 13px; }
+.audit-filters label { display: grid; gap: 3px; color: var(--muted); font-weight: 600; font-size: 12px; }
+.audit-filters select, .audit-filters input { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); min-height: 32px; }

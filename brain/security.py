@@ -109,10 +109,46 @@ class AuditLog:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     def tail(self, n: int = 200) -> list[dict]:
+        return self.query(limit=n)
+
+    def query(self, limit: int = 200, akcija: str | None = None, ishod: str | None = None, za: str | None = None,
+              od: str | None = None, do: str | None = None) -> list[dict]:
+        """Newest first. Filters: action, outcome (ok/odbijeno), role, and an inclusive date range (YYYY-MM-DD)."""
         if not self.path or not os.path.exists(self.path):
             return []
+        out = []
         with open(self.path, encoding="utf-8") as f:
-            return [json.loads(line) for line in f.readlines()[-n:]][::-1]
+            for line in reversed(f.readlines()):
+                r = json.loads(line)
+                day = r["vreme"][:10]
+                if (akcija and r["akcija"] != akcija) or (ishod and r["ishod"] != ishod) or (za and r["uloga"] != za) \
+                        or (od and day < od) or (do and day > do):
+                    continue
+                out.append(r)
+                if len(out) >= limit:
+                    break
+        return out
+
+
+CSV_COLUMNS = ("vreme", "zahtev", "akcija", "uloga", "ishod", "razlog", "status")
+
+
+def csv_safe(value) -> str:
+    """Spreadsheet formula injection: a cell that starts with = + - @ is read as a formula, so it gets a quote."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def audit_csv(rows: list[dict]) -> str:
+    import csv
+    import io
+
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(CSV_COLUMNS)
+    for r in rows:
+        w.writerow([csv_safe(r.get(c)) for c in CSV_COLUMNS])
+    return buf.getvalue()
 
 
 UPLOAD_LIMIT = 11 * 1024 * 1024  # a bit above the 10 MB document cap: refused on Content-Length before the body is read
