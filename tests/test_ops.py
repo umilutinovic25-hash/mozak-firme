@@ -210,3 +210,15 @@ def test_audit_csv_export_has_closed_columns_and_no_formula_injection(brain, tmp
 def test_audit_still_management_only(brain, tmp_path):
     c = client(brain, tmp_path, tokens={"a" * 20: "teren"})
     assert c.get("/api/pristup", params={"format": "csv"}, headers={"Authorization": "Bearer " + "a" * 20}).status_code == 403
+
+
+def test_health_summary_is_management_only_and_counts_errors(brain, tmp_path):
+    c = client(brain, tmp_path, tokens={"u" * 20: "uprava", "t" * 20: "teren"})
+    hu, ht = {"Authorization": "Bearer " + "u" * 20}, {"Authorization": "Bearer " + "t" * 20}
+    c.get("/api/info", headers=hu)
+    c.get("/api/info")                                    # 401
+    assert c.get("/api/zdravlje", headers=ht).status_code == 403
+    z = c.get("/api/zdravlje", headers=hu).json()
+    assert z["zahteva"] >= 3 and z["odbijeno"] >= 2 and z["greske_servera"] == 0
+    assert z["po_statusu"]["401"] >= 1 and z["prosek_ms"] >= 0 and z["najduze_ms"] >= z["prosek_ms"]
+    assert 0 <= z["udeo_odbijenih"] <= 1

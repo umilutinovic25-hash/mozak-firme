@@ -482,8 +482,11 @@ async function loadReport() {
       <div class="list">${r.otvorene_praznine.map((g) => `<div class="item"><span class="tag ${g.broj > 1 ? "kasni" : "sutra"}">${g.broj}×</span><span>${esc(g.pitanje)}</span><span class="meta">${esc(g.uloge.join(", "))}</span></div>`).join("") || `<p class="muted">Nema otvorenih praznina.</p>`}</div>
       <h2>Dokumenti za proveru</h2>
       <div class="list">${r.zastareli_dokumenti.map((d) => `<div class="item"><span class="tag kasni">provera</span><span>${esc(d.naziv)}</span><span class="meta">rok ${escd(d.proveriti_do)} · ${esc(d.vlasnik || "bez vlasnika")}</span></div>`).join("") || `<p class="muted">Svi dokumenti su provereni.</p>`}</div>
+      <h2>Zdravlje sistema</h2>
+      <div class="stats" id="health-box"></div>
       <h2>Dnevnik pristupa</h2>
       <div id="audit-box"></div>`;
+    loadHealth();
     loadAudit();
     $("#report-md").onclick = async () => {
       const res = await fetch("/api/izvestaj?uloga=uprava&format=md", authed());
@@ -491,6 +494,22 @@ async function loadReport() {
       const a = Object.assign(document.createElement("a"), { href: url, download: `izvestaj-${r.do}.md` });
       a.click(); URL.revokeObjectURL(url);
     };
+  } catch (err) {
+    box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+  }
+}
+
+/* ---------- system health (since server start) ---------- */
+async function loadHealth() {
+  const box = $("#health-box");
+  try {
+    const z = await api("/api/zdravlje?uloga=uprava");
+    const pct = (z.udeo_odbijenih * 100).toFixed(1).replace(".", ",");
+    box.innerHTML = `
+      <div><strong>${z.zahteva}</strong><span>zahteva od pokretanja</span></div>
+      <div><strong class="${z.greske_servera ? "bad" : ""}">${z.greske_servera}</strong><span>grešaka servera</span></div>
+      <div><strong>${pct}%</strong><span>odbijenih (token, uloga, limit)</span></div>
+      <div><strong>${z.prosek_ms} ms</strong><span>prosečno trajanje, najduže ${z.najduze_ms} ms</span></div>`;
   } catch (err) {
     box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
   }

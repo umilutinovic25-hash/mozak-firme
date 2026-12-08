@@ -139,6 +139,11 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     def metrika():
         return PlainTextResponse(metrics.render())
 
+    @app.get("/api/zdravlje")
+    def zdravlje(request: Request, uloga: str | None = None):
+        management_only(request, uloga)
+        return metrics.summary()
+
     @app.get("/api/info")
     def info(request: Request):
         bound = getattr(request.state, "token_role", None)
