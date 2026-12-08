@@ -222,3 +222,21 @@ def test_health_summary_is_management_only_and_counts_errors(brain, tmp_path):
     assert z["zahteva"] >= 3 and z["odbijeno"] >= 2 and z["greske_servera"] == 0
     assert z["po_statusu"]["401"] >= 1 and z["prosek_ms"] >= 0 and z["najduze_ms"] >= z["prosek_ms"]
     assert 0 <= z["udeo_odbijenih"] <= 1
+
+
+def test_index_drift_detects_orphans_and_unindexed(brain, tmp_path):
+    assert brain.drift() == {"izvora": len(brain.meta), "bez_isecaka": [], "siroce": []}
+    victim = next(iter(brain.meta))
+    brain.rag.remove(victim) if hasattr(brain.rag, "remove") else brain.rag.store.remove_doc(victim)
+    d = brain.drift()
+    assert d["bez_isecaka"] == [victim] and d["siroce"] == []
+    brain.meta.pop(victim)                                # source gone from corpus, chunks gone too: clean again
+    assert brain.drift()["bez_isecaka"] == []
+    brain.rag.store.add([type(brain.rag.store.all_chunks()[0])("ghost", "x.md", 1, "tekst")], __import__("numpy").ones((1, 256)))
+    assert brain.drift()["siroce"] == ["ghost"]
+
+
+def test_health_includes_index_drift(brain, tmp_path):
+    c = client(brain, tmp_path, tokens={"u" * 20: "uprava"})
+    z = c.get("/api/zdravlje", headers={"Authorization": "Bearer " + "u" * 20}).json()
+    assert z["indeks"]["bez_isecaka"] == [] and z["indeks"]["siroce"] == []

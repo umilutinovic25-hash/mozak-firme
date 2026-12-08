@@ -142,7 +142,7 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     @app.get("/api/zdravlje")
     def zdravlje(request: Request, uloga: str | None = None):
         management_only(request, uloga)
-        return metrics.summary()
+        return {**metrics.summary(), "indeks": brain.drift()}
 
     @app.get("/api/info")
     def info(request: Request):

@@ -207,6 +207,12 @@ class Brain:
             by_type[s.tip] = by_type.get(s.tip, 0) + 1
         return {"izvori": len(self.meta), "po_tipu": by_type}
 
+    def drift(self) -> dict:
+        """Index vs corpus: a source with no chunks is unsearchable; chunks of an unknown source are orphans
+        that retrieval could still return (the role filter only knows registered sources)."""
+        indexed = {c.doc_id for c in self.rag.store.all_chunks()}
+        return {"izvora": len(self.meta), "bez_isecaka": sorted(set(self.meta) - indexed), "siroce": sorted(indexed - set(self.meta))}
+
     # ---- access -------------------------------------------------------
     def allowed(self, role: str) -> set[str]:
         if role not in src.ROLES:

@@ -509,7 +509,8 @@ async function loadHealth() {
       <div><strong>${z.zahteva}</strong><span>zahteva od pokretanja</span></div>
       <div><strong class="${z.greske_servera ? "bad" : ""}">${z.greske_servera}</strong><span>grešaka servera</span></div>
       <div><strong>${pct}%</strong><span>odbijenih (token, uloga, limit)</span></div>
-      <div><strong>${z.prosek_ms} ms</strong><span>prosečno trajanje, najduže ${z.najduze_ms} ms</span></div>`;
+      <div><strong>${z.prosek_ms} ms</strong><span>prosečno trajanje, najduže ${z.najduze_ms} ms</span></div>
+      <div><strong class="${z.indeks.bez_isecaka.length + z.indeks.siroce.length ? "bad" : ""}">${z.indeks.bez_isecaka.length + z.indeks.siroce.length}</strong><span>razlika indeksa i izvora (${z.indeks.izvora} izvora)${z.indeks.bez_isecaka.length + z.indeks.siroce.length ? ": osveži izvore" : ""}</span></div>`;
   } catch (err) {
     box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
   }
