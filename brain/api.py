@@ -127,13 +127,13 @@ def ollama_up() -> bool:
 def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, guard: tuple | None = None,
                eval_path: str | None = None, audit_path: str | None = None, eval_key: str | None = None,
                ready=None) -> FastAPI:
+    hosts, tokens, admission, *rest = guard or security.settings()  # bad config fails before the slow index load
     log = log or gaps.QuestionLog(os.path.join(DATA, "pitanja.jsonl"))
     eval_path = eval_path or os.path.join(DATA, "eval-iz-dnevnika.json")  # data/: demo writes stay out of git
     if brain is None:
         emb, llm = make_providers()
         brain = Brain(BrainRag(emb, llm, store=NumpyStore(DATA)), CORPUS, OllamaJson())
         brain.load()
-    hosts, tokens, admission, *rest = guard or security.settings()
     rate = rest[0] if rest else None
     metrics = security.Metrics()
     if not security.ACCESS_LOG.handlers and not logging.getLogger().handlers:  # one JSON line per request on stderr

@@ -101,3 +101,11 @@ def test_shared_role_token_receipt_is_marked_unverified(brain, tmp_path):
     c.post(f"/api/procitao/{doc}", json={"ime": "bilo šta"}, headers={"authorization": f"Bearer {TB}"})
     got = {p["ime"]: p["provereno"] for p in c.get(f"/api/procitano/{doc}", headers={"authorization": f"Bearer {TB}"}).json()["potvrdili"]}
     assert got == {"Neko Drugi": False, "Marko Kovač": True}
+
+
+def test_missing_tokens_file_fails_before_index_load(monkeypatch, tmp_path):
+    monkeypatch.setenv("MOZAK_TOKENI_FAJL", str(tmp_path / "nema.txt"))
+    from brain import api
+    monkeypatch.setattr(api, "make_providers", lambda: pytest.fail("index load must not start with bad config"))
+    with pytest.raises(ValueError, match="MOZAK_TOKENI_FAJL"):
+        create_app()
