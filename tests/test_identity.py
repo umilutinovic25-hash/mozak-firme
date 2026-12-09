@@ -138,3 +138,15 @@ def test_backup_refuses_missing_database(tmp_path):
     with pytest.raises(FileNotFoundError):
         backup(str(tmp_path / "nema.db"), str(tmp_path / "out.db"))
     assert not (tmp_path / "nema.db").exists()
+
+
+def test_verified_receipt_replaces_typed_one_for_same_name(brain, tmp_path):
+    from brain import insights
+    log = insights.ReadLog(str(tmp_path / "r.jsonl"))
+    doc = next(i for i in brain.allowed("teren"))
+    assert log.confirm(brain, "teren", doc, "Marko Kovač", verified=False)["vec"] is False
+    assert log.confirm(brain, "teren", doc, "Marko Kovač", verified=True)["vec"] is False  # recorded, not "already"
+    assert log.confirm(brain, "teren", doc, "Marko Kovač", verified=True)["vec"] is True
+    assert log.confirm(brain, "teren", doc, "Marko Kovač", verified=False)["vec"] is True
+    who = [p for p in log.status(brain, doc)["potvrdili"] if p["ime"] == "Marko Kovač"]
+    assert who == [{**who[0], "provereno": True}] and len(who) == 1

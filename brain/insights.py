@@ -153,7 +153,9 @@ class ReadLog:
         if len(name) < 3:
             raise ExtraError("Upiši ime i prezime")
         h = _stamp(s)
-        if any(r["naziv"] == s.name and r["h"] == h and fold(r["ime"]) == fold(name) for r in self.rows()):
+        same = [r for r in self.rows() if r["naziv"] == s.name and r["h"] == h and fold(r["ime"]) == fold(name)]
+        # a name typed on a shared token must not block that person's own signed-in confirmation
+        if same and (not verified or any(r.get("provereno") for r in same)):
             return {"ok": True, "vec": True}
         row = {"naziv": s.name, "h": h, "ime": name, "uloga": role, "provereno": verified,
                "vreme": datetime.now().isoformat(timespec="seconds")}
@@ -166,8 +168,13 @@ class ReadLog:
             raise ExtraError("Izvor ne postoji", 404)
         h = _stamp(s)
         mine = [r for r in self.rows() if r["naziv"] == s.name]
-        now = [r for r in mine if r["h"] == h]
-        done = {fold(r["ime"]) for r in now}
+        best: dict[str, dict] = {}  # one row per person; a verified one wins over a typed one
+        for r in (r for r in mine if r["h"] == h):
+            k = fold(r["ime"])
+            if k not in best or (r.get("provereno") and not best[k].get("provereno")):
+                best[k] = r
+        now = list(best.values())
+        done = set(best)
         people = sorted(n for n in brain.people() if fold(n) not in done)
         return {"naziv": s.name, "potvrdili": [{**{k: r[k] for k in ("ime", "uloga", "vreme")}, "provereno": bool(r.get("provereno"))} for r in now],
                 "stara_verzija": sorted({r["ime"] for r in mine if r["h"] != h and fold(r["ime"]) not in done}),
