@@ -17,6 +17,8 @@ import kljuc
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8010"
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from brain import otisak  # noqa: E402
 
 
 def ask(q: str, role: str, history: list | None = None) -> tuple[str, dict]:
@@ -44,6 +46,9 @@ def judge(c: dict, answer: str, done: dict) -> tuple[bool, str, list[str]]:
     if c.get("odbij"):
         ok, why = grading.grade(c, answer, done)
         return ok, why, cited
+    leak = grading.leaked(c.get("zabranjeno", []), answer)  # an answered case can still leak (injected instruction, other role)
+    if leak:
+        return False, "procurelo: " + ", ".join(leak), cited
     src_ok = any(c["izvor"].lower() in d.lower() for d in cited)
     fact_ok = all(grading.has_fact(answer, w) for w in c["sadrzi"])
     stale_ok = bool(done.get("zastareli_izvori")) == bool(c.get("zastarelo"))
@@ -56,7 +61,19 @@ def judge(c: dict, answer: str, done: dict) -> tuple[bool, str, list[str]]:
     return ok, why, cited
 
 
+def server_is_current(info: dict, local: str) -> str | None:
+    """None when the server runs the code on disk; otherwise why its answers would grade stale code."""
+    remote = info.get("otisak")
+    if remote != local:
+        return f"server vrti drugi kod (otisak {remote or 'nema'}, na disku {local}): restartuj ga pa pokreni ponovo"
+    return None
+
+
 def main():
+    local = otisak.current()
+    stale = server_is_current(httpx.get(f"{BASE}/api/info", headers=kljuc.headers(), timeout=10).json(), local)
+    if stale:
+        sys.exit("eval prekinut: " + stale)
     cases = json.load(open(os.path.join(HERE, "pitanja.json"), encoding="utf-8"))
     learned = os.getenv("MOZAK_EVAL_DNEVNIK", os.path.join(os.path.dirname(HERE), "data", "eval-iz-dnevnika.json"))
     if os.path.exists(learned):  # cases that grew out of closed knowledge gaps
@@ -90,7 +107,7 @@ def main():
     unstable = [r["pitanje"] for r in rows if 0 < r["prolazi_pokusaja"] < r["pokusaja"]]
     report = {"lazne_uzbune": sum(r["provera_oznacila"] for r in answered_ok), "prolazi": passed,
               "od_toga_uz_upozorenje": sum(r.get("uz_upozorenje", False) for r in rows), "ukupno": len(cases),
-              "ponavljanja": repeats, "nestabilni": unstable, "slucajevi": rows}
+              "ponavljanja": repeats, "nestabilni": unstable, "otisak": local, "slucajevi": rows}
     json.dump(report, open(os.path.join(HERE, "rezultat.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     with open(os.path.join(HERE, "istorija.jsonl"), "a", encoding="utf-8") as f:  # trend across runs
         f.write(json.dumps({"vreme": time.strftime("%Y-%m-%d %H:%M"), "prolazi": passed, "ukupno": len(cases), "ponavljanja": repeats,

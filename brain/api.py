@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import briefing, core, drafts, extras, gaps, insights, meetings, report
+from . import briefing, core, drafts, extras, gaps, insights, meetings, otisak, report
 from . import security
 from . import sources as src
 from .core import Brain, BrainRag, OllamaJson
@@ -143,6 +143,7 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         security.ACCESS_LOG.setLevel(logging.INFO)
         security.ACCESS_LOG.propagate = False
     audit = security.AuditLog(audit_path if audit_path is not None else os.path.join(DATA, "pristup.jsonl"))
+    code_print = otisak.current()  # what eval/run.py compares against the code on disk
     app = FastAPI(title="Mozak firme", docs_url=None, redoc_url=None, openapi_url=None)
     # eval traffic (not logged as employee questions) is recognised only with the secret key; unset = never
     key = security.check_eval_key(eval_key if eval_key is not None else os.getenv("MOZAK_EVAL_KLJUC"))  # fails at startup
@@ -184,7 +185,7 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     def info(request: Request):
         bound = getattr(request.state, "token_role", None)
         return {"firma": brand["firma"], "brend": brand, "danas": today().isoformat(), "uloge": src.ROLE_LABELS,
-                "demo": not tokens, "uloga_tokena": bound, **brain.stats()}
+                "demo": not tokens, "uloga_tokena": bound, "otisak": code_print, **brain.stats()}
 
     @app.get("/api/izvori")
     def izvori(request: Request, uloga: str | None = None):
