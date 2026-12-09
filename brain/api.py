@@ -185,7 +185,7 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     def info(request: Request):
         bound = getattr(request.state, "token_role", None)
         return {"firma": brand["firma"], "brend": brand, "danas": today().isoformat(), "uloge": src.ROLE_LABELS,
-                "demo": not tokens, "uloga_tokena": bound,
+                "demo": not security.auth_required(tokens), "uloga_tokena": bound,
                 "korisnik": getattr(request.state, "token_user", None), "otisak": code_print, **brain.stats()}
 
     @app.get("/api/izvori")
@@ -384,9 +384,9 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         management_only(request, uloga)
         return brain.load()
 
-    def extra(fn, *a):
+    def extra(fn, *a, **kw):
         try:
-            return fn(*a)
+            return fn(*a, **kw)
         except extras.ExtraError as e:
             raise HTTPException(e.status, str(e))
 
@@ -446,8 +446,8 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
 
     @app.post("/api/procitao/{doc_id}")
     def procitao(request: Request, doc_id: str, p: Potvrda):
-        name = getattr(request.state, "token_user", None) or p.ime  # a personal token decides who confirmed
-        return extra(reads.confirm, brain, role_or_400(request, p.uloga), doc_id, name)
+        person = getattr(request.state, "token_user", None)  # a personal token decides who confirmed
+        return extra(reads.confirm, brain, role_or_400(request, p.uloga), doc_id, person or p.ime, verified=person is not None)
 
     @app.get("/api/procitano/{doc_id}")
     def procitano(request: Request, doc_id: str, uloga: str | None = None):

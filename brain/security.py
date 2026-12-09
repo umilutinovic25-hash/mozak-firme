@@ -41,7 +41,11 @@ class Tokens(dict):
     def __init__(self, roles=None, names=None, path: str | None = None, extra: "Tokens | None" = None):
         super().__init__(roles or {})
         self.names: dict[str, str] = dict(names or {})
-        self.path, self._mtime, self._extra, self._lock = path, None, extra, threading.Lock()
+        self.path, self._mtime, self._extra, self._lock = path, None, extra, threading.RLock()
+
+    def snapshot(self) -> tuple[dict[str, str], dict[str, str]]:
+        with self._lock:
+            return dict(self), dict(self.names)
 
     @classmethod
     def from_file(cls, path: str, extra: "Tokens | None" = None) -> "Tokens":
@@ -63,12 +67,19 @@ class Tokens(dict):
                 raise ValueError(f"MOZAK_TOKENI_FAJL: {e}") from e
             logging.getLogger("mozak").error("tokeni nisu ponovo učitani, važe prethodni: %s", e)
             return
+        base = self._extra or Tokens()
+        roles, names = {**base, **fresh}, {**base.names, **fresh.names}  # built first, swapped in under the lock
         with self._lock:
-            base = self._extra or Tokens()
             self.clear()
-            self.update({**base, **fresh})
-            self.names = {**base.names, **fresh.names}
+            self.update(roles)
+            self.names = names
             self._mtime = mtime
+
+
+def auth_required(tokens) -> bool:
+    """Tokens are configured: from the configuration, never from how many are loaded right now. An emptied tokens
+    file locks everyone out; it must not drop the app into demo mode (role switcher, no sign-in)."""
+    return bool(tokens) or bool(getattr(tokens, "path", None))
 
 
 def parse_tokens(spec: str | None) -> Tokens:
@@ -97,9 +108,10 @@ def who_for_token(tokens: dict[str, str], presented: str | None) -> tuple[str | 
     """(role, person) for a presented token; person is None for a shared role token."""
     if not presented:
         return None, None
-    for tok, role in list(tokens.items()):
+    roles, names = tokens.snapshot() if hasattr(tokens, "snapshot") else (dict(tokens), {})
+    for tok, role in roles.items():
         if hmac.compare_digest(tok.encode(), presented.encode()):
-            return role, getattr(tokens, "names", {}).get(tok)
+            return role, names.get(tok)
     return None, None
 
 
@@ -314,6 +326,7 @@ class Guard(BaseHTTPMiddleware):
                  eval_key: str | None = None, rate: RateLimit | None = None, metrics: Metrics | None = None):
         super().__init__(app)
         self.hosts, self.tokens, self.admission = hosts, tokens, admission
+        self.auth = auth_required(tokens)  # fixed at start: fail closed when a tokens file is emptied later
         self.rate, self.metrics = rate, metrics or Metrics()
         self.audit = audit or AuditLog(None)
         self.eval_key = check_eval_key(eval_key)
@@ -350,7 +363,7 @@ class Guard(BaseHTTPMiddleware):
             if request.headers.get("content-type", "").split(";")[0].strip() != expected:
                 return self._deny(request, 415, f"Telo zahteva mora biti {expected}")
         presented = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip() or None
-        if self.tokens and request.url.path.startswith("/api/"):
+        if self.auth and request.url.path.startswith("/api/"):
             if hasattr(self.tokens, "refresh"):
                 self.tokens.refresh()  # file-backed tokens: revocation takes effect on the next request
             role, user = who_for_token(self.tokens, presented)
@@ -361,7 +374,7 @@ class Guard(BaseHTTPMiddleware):
         if limit and request.headers.get("content-length", "0").isdigit() and int(request.headers["content-length"]) > limit:
             return self._deny(request, 413, "Fajl je prevelik")
         if self.rate and request.url.path in MODEL_PATHS and not request.state.is_eval \
-                and not self.rate.allow(presented if self.tokens else client_key(request.client.host if request.client else "?")):
+                and not self.rate.allow(presented if self.auth else client_key(request.client.host if request.client else "?")):
             r = self._deny(request, 429, "Previše pitanja za kratko vreme, sačekaj minut")
             r.headers["Retry-After"] = "30"
             return r

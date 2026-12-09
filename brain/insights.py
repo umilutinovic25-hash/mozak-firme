@@ -146,7 +146,8 @@ class ReadLog:
         with self._lock, open(self.path, encoding="utf-8") as f:
             return [json.loads(x) for x in f if x.strip()]
 
-    def confirm(self, brain: Brain, role: str, doc_id: str, name: str) -> dict:
+    def confirm(self, brain: Brain, role: str, doc_id: str, name: str, verified: bool = False) -> dict:
+        """verified: the name came from a personal token; otherwise the employee typed it (shown as such)."""
         s = brain.meta.get(doc_id)
         if s is None or doc_id not in brain.allowed(role):
             raise ExtraError("Izvor ne postoji", 404)
@@ -156,7 +157,8 @@ class ReadLog:
         h = _stamp(s)
         if any(r["naziv"] == s.name and r["h"] == h and fold(r["ime"]) == fold(name) for r in self.rows()):
             return {"ok": True, "vec": True}
-        row = {"naziv": s.name, "h": h, "ime": name, "uloga": role, "vreme": datetime.now().isoformat(timespec="seconds")}
+        row = {"naziv": s.name, "h": h, "ime": name, "uloga": role, "provereno": verified,
+               "vreme": datetime.now().isoformat(timespec="seconds")}
         with self._lock, open(self.path, "a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         return {"ok": True, "vec": False}
@@ -170,7 +172,7 @@ class ReadLog:
         now = [r for r in mine if r["h"] == h]
         done = {fold(r["ime"]) for r in now}
         people = sorted(n for n in brain.people() if fold(n) not in done)
-        return {"naziv": s.name, "potvrdili": [{k: r[k] for k in ("ime", "uloga", "vreme")} for r in now],
+        return {"naziv": s.name, "potvrdili": [{**{k: r[k] for k in ("ime", "uloga", "vreme")}, "provereno": bool(r.get("provereno"))} for r in now],
                 "stara_verzija": sorted({r["ime"] for r in mine if r["h"] != h and fold(r["ime"]) not in done}),
                 "nisu_potvrdili": people}
 

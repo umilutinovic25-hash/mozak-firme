@@ -73,3 +73,31 @@ def test_broken_tokens_file_keeps_previous_tokens(tmp_path):
     os.utime(f, (time.time() + 5, time.time() + 5))
     t.refresh()  # a typo while editing must not lock everyone out or open the app
     assert security.who_for_token(t, TA) == ("teren", "Petar Ilić")
+
+
+def test_emptied_tokens_file_locks_everyone_out_never_opens_demo(brain, tmp_path):
+    f = tmp_path / "tokeni.txt"
+    f.write_text(f"{TA}:teren:Petar Ilić\n")
+    c = client(brain, tmp_path, security.Tokens.from_file(str(f)))
+    assert c.get("/api/izvori", headers={"authorization": f"Bearer {TA}"}).status_code == 200
+    f.write_text("# svi opozvani\n")
+    os.utime(f, (time.time() + 5, time.time() + 5))
+    assert c.get("/api/izvori", headers={"authorization": f"Bearer {TA}"}).status_code == 401
+    assert c.get("/api/izvori", params={"uloga": "uprava"}).status_code == 401  # no fallback to the role switcher
+    assert c.get("/api/info").status_code == 401
+
+
+def test_empty_tokens_file_at_start_still_requires_tokens(brain, tmp_path):
+    f = tmp_path / "tokeni.txt"
+    f.write_text("")
+    c = client(brain, tmp_path, security.Tokens.from_file(str(f)))
+    assert c.get("/api/izvori", params={"uloga": "uprava"}).status_code == 401
+
+
+def test_shared_role_token_receipt_is_marked_unverified(brain, tmp_path):
+    c = client(brain, tmp_path, security.parse_tokens(f"{TA}:teren,{TB}:uprava:Marko Kovač"))
+    doc = c.get("/api/izvori", headers={"authorization": f"Bearer {TA}"}).json()[0]["doc_id"]
+    c.post(f"/api/procitao/{doc}", json={"ime": "Neko Drugi"}, headers={"authorization": f"Bearer {TA}"})
+    c.post(f"/api/procitao/{doc}", json={"ime": "bilo šta"}, headers={"authorization": f"Bearer {TB}"})
+    got = {p["ime"]: p["provereno"] for p in c.get(f"/api/procitano/{doc}", headers={"authorization": f"Bearer {TB}"}).json()["potvrdili"]}
+    assert got == {"Neko Drugi": False, "Marko Kovač": True}

@@ -180,7 +180,7 @@ async function afterPanel(d, body) {
     $(".who-read", tools).onclick = async () => {
       try {
         const s = await api(`/api/procitano/${encodeURIComponent(id)}?uloga=uprava`);
-        $(".who-out", tools).innerHTML = `<h3>Potvrdili (ova verzija)</h3><p class="muted small-print">${window.KORISNIK ? "Ime dolazi iz ličnog tokena." : "Ime upisuje sam zaposleni; sa ličnim tokenom (MOZAK_TOKENI_FAJL) ime dolazi iz prijave."}</p>${s.potvrdili.length ? `<ul>${s.potvrdili.map((p) => `<li>${esc(p.ime)} <span class="muted">${esc(p.uloga)} · ${escd(p.vreme.slice(0, 10))}</span></li>`).join("")}</ul>` : `<p class="muted">Niko još.</p>`}
+        $(".who-out", tools).innerHTML = `<h3>Potvrdili (ova verzija)</h3><p class="muted small-print">${window.KORISNIK ? "Ime dolazi iz ličnog tokena." : "Ime upisuje sam zaposleni; sa ličnim tokenom (MOZAK_TOKENI_FAJL) ime dolazi iz prijave."}</p>${s.potvrdili.length ? `<ul>${s.potvrdili.map((p) => `<li>${esc(p.ime)} <span class="muted">${esc(p.uloga)} · ${escd(p.vreme.slice(0, 10))}${p.provereno ? " · iz prijave" : " · ime upisao sam"}</span></li>`).join("")}</ul>` : `<p class="muted">Niko još.</p>`}
           ${s.stara_verzija.length ? `<p class="fresh">Pročitali staru verziju, treba ponovo: ${s.stara_verzija.map(esc).join(", ")}</p>` : ""}
           <h3>Nisu potvrdili</h3><p class="muted">${s.nisu_potvrdili.map(esc).join(", ") || "svi su potvrdili"}</p>`;
       } catch (err) { X.toast(err.message); }
