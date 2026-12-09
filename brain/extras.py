@@ -306,22 +306,20 @@ IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".heic", ".webp")
 
 
 def ocr_image(name: str, data: bytes, max_chars: int = 1000) -> str:
-    """Text from a photo with the macOS Vision OCR already used for scanned PDFs. Nothing is stored."""
+    """Text from a photo with the same OCR DocuMind uses for scanned PDFs. Nothing is stored."""
     if not name.lower().endswith(IMAGE_TYPES):
         raise ExtraError(f"Dozvoljeni formati slike: {', '.join(IMAGE_TYPES)}", 415)
-    try:
-        from ocrmac import ocrmac
-    except ImportError as e:
-        raise ExtraError("OCR slike nije dostupan na ovom serveru", 501) from e
+    from app.extract import ExtractionError, ocr_image_file  # DocuMind: ocrmac on macOS, tesseract elsewhere
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "in" + os.path.splitext(name)[1].lower())
         with open(path, "wb") as f:
             f.write(data)
         try:
-            lines = ocrmac.OCR(path, recognition_level="accurate").recognize()
+            text = ocr_image_file(path)
+        except ExtractionError as e:
+            raise ExtraError("OCR slike nije dostupan na ovom serveru", 501) from e
         except Exception as e:
             raise ExtraError("Slika se ne može pročitati", 422) from e
-    text = "\n".join(t for t, _c, _b in lines).strip()
     if not text:
         raise ExtraError("Na slici nema čitljivog teksta")
     return text[:max_chars]

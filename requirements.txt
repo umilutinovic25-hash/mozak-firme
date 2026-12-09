@@ -6,4 +6,4 @@ numpy==2.5.4
 mcp==2.3.0
 pypdf==6.21.4
 python-multipart==0.0.33
-ocrmac==1.0.1; sys_platform == "darwin"  # scanned PDFs on macOS; the container needs text PDFs
+ocrmac==1.0.1; sys_platform == "darwin"  # OCR on macOS; elsewhere DocuMind falls back to the tesseract CLI

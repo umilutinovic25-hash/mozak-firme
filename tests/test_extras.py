@@ -1,3 +1,4 @@
+import os
 from datetime import date
 
 import pytest
@@ -164,3 +165,32 @@ def test_topic_guard_refuses_when_no_visible_source_mentions_the_topic(brain):
     assert not brain.rag._topic_missing("Koja banka odobrava kredit?", [hit("Sastanak sa bankom", "Banka odobrava kredit. Kredit je 5 miliona.")])
     # a question without a guarded topic is untouched
     assert brain.rag.retrieve("Ko odobrava nabavku od 200.000 dinara?", 4, "hybrid", brain.allowed("teren"))
+
+
+def test_photo_ocr_without_any_engine_is_501(monkeypatch):
+    from app import extract
+    from brain import extras
+    monkeypatch.setattr(extract, "_ocrmac", lambda: None)
+    monkeypatch.setattr(extract.shutil, "which", lambda name: None)
+    with pytest.raises(extras.ExtraError) as e:
+        extras.ocr_image("a.png", b"x")
+    assert e.value.status == 501
+
+
+def test_photo_ocr_with_tesseract_reads_serbian(monkeypatch):
+    import io
+    import shutil
+    import subprocess
+    if not shutil.which("tesseract") or "srp_latn" not in subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True).stdout:
+        pytest.skip("tesseract + srp_latn needed (TESSDATA_PREFIX)")
+    from PIL import Image, ImageDraw, ImageFont
+    from brain import extras
+    font = "/System/Library/Fonts/Supplemental/Arial.ttf"
+    if not os.path.exists(font):
+        pytest.skip("no font")
+    img = Image.new("RGB", (900, 120), "white")
+    ImageDraw.Draw(img).text((20, 30), "Pregled skele svakog jutra", fill="black", font=ImageFont.truetype(font, 44))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    monkeypatch.setenv("OCR_MOTOR", "tesseract")
+    assert "skele" in extras.ocr_image("strana.png", buf.getvalue())

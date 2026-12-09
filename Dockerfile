@@ -2,12 +2,15 @@
 #   DOCUMIND=../documind scripts/build_image.sh
 FROM python:3.12-slim AS builder
 COPY requirements.txt .
-# ocrmac is macOS-only (skipped by its marker); scanned PDFs need OCR on the host or a text PDF
+# ocrmac is macOS-only (skipped by its marker); in the container OCR is tesseract (installed below)
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 FROM python:3.12-slim
 WORKDIR /app
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DOCUMIND_PATH=/opt/documind MOZAK_DATA=/data
+# OCR for scanned PDFs, photos and multi-page scans: tesseract with Serbian Latin + English, pdftoppm renders PDF pages
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-srp-latn tesseract-ocr-eng poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DOCUMIND_PATH=/opt/documind MOZAK_DATA=/data OCR_JEZICI=srp_latn+eng
 COPY --from=builder /install /usr/local
 COPY documind/app /opt/documind/app
 COPY brain brain
