@@ -1,5 +1,5 @@
 # scripts/build_image.sh && docker compose up -d
-# Sign-in: tokeni.txt next to this file, one "token:uloga:Ime Prezime" per line (re-read on change, no restart).
+# Sign-in: tokeni/tokeni.txt next to this file (a folder mount, so an editor that saves by rename is seen), one "token:uloga:Ime Prezime" per line (re-read on change, no restart).
 # Without it the app refuses to start; it never falls back to the open demo mode.
 services:
   ollama:
@@ -20,14 +20,14 @@ services:
       OLLAMA_URL: http://ollama:11434
       MOZAK_DANAS: ${MOZAK_DANAS:-danas}
       MOZAK_TOKENI: ${MOZAK_TOKENI:-}
-      MOZAK_TOKENI_FAJL: /app/tokeni.txt
+      MOZAK_TOKENI_FAJL: /app/tokeni/tokeni.txt
       MOZAK_HOSTS: ${MOZAK_HOSTS:-}
       MOZAK_LIMIT_MINUT: ${MOZAK_LIMIT_MINUT:-60}
       MOZAK_PORT: "8010"
     ports: ["127.0.0.1:8010:8010"]
     volumes:
       - ./korpus-klijenta:/app/corpus
-      - ./tokeni.txt:/app/tokeni.txt:ro
+      - ./tokeni:/app/tokeni:ro
       - mozak-data:/data
     deploy: { resources: { limits: { memory: 1g } } }
     stop_grace_period: 30s  # lets a streaming answer finish on SIGTERM

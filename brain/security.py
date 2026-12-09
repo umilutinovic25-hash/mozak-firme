@@ -42,7 +42,7 @@ class Tokens(dict):
     def __init__(self, roles=None, names=None, path: str | None = None, extra: "Tokens | None" = None):
         super().__init__(roles or {})
         self.names: dict[str, str] = dict(names or {})
-        self.path, self._mtime, self._extra, self._lock = path, None, extra, threading.RLock()
+        self.path, self._seen, self._extra, self._lock = path, None, extra, threading.RLock()
 
     def snapshot(self) -> tuple[dict[str, str], dict[str, str]]:
         with self._lock:
@@ -57,16 +57,22 @@ class Tokens(dict):
     def refresh(self, strict: bool = False) -> None:
         if not self.path:
             return
+        sig = None
         try:
-            mtime = os.stat(self.path).st_mtime
-            if mtime == self._mtime:
+            st = os.stat(self.path)
+            # inode and size too: editors save by renaming a new file over the old one, sometimes within one tick
+            sig = (st.st_mtime_ns, st.st_size, st.st_ino)
+            if sig == self._seen:
                 return
-            lines = [x.split("#", 1)[0].strip() for x in open(self.path, encoding="utf-8")]
+            with open(self.path, encoding="utf-8") as f:
+                lines = [x.split("#", 1)[0].strip() for x in f]
             fresh = parse_tokens(",".join(x for x in lines if x))
         except (OSError, ValueError) as e:
             if strict:
                 raise ValueError(f"MOZAK_TOKENI_FAJL: {e}") from e
-            logging.getLogger("mozak").error("tokeni nisu ponovo učitani, važe prethodni: %s", e)
+            if sig != self._seen:  # once per change, not on every request
+                logging.getLogger("mozak").error("tokeni nisu ponovo učitani, važe prethodni: %s", e)
+            self._seen = sig
             return
         base = self._extra or Tokens()
         roles, names = {**base, **fresh}, {**base.names, **fresh.names}  # built first, swapped in under the lock
@@ -74,7 +80,7 @@ class Tokens(dict):
             self.clear()
             self.update(roles)
             self.names = names
-            self._mtime = mtime
+            self._seen = sig
 
 
 def auth_required(tokens) -> bool:

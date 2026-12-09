@@ -108,8 +108,11 @@ class JsonTable:
 
 
 def backup(db: str, dest: str) -> None:
-    """Consistent copy while writers are active (SQLite online backup API)."""
-    src = sqlite3.connect(db, timeout=30)
+    """Consistent copy while writers are active (SQLite online backup API). A missing database is an error: connecting
+    would create an empty one and the "backup" would silently hold nothing."""
+    if not os.path.isfile(db):
+        raise FileNotFoundError(f"nema baze: {db}")
+    src = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
     out = sqlite3.connect(dest)
     try:
         src.backup(out)

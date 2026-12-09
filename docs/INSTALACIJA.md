@@ -11,7 +11,7 @@ Napravi folder `korpus-klijenta/` po uzoru na `corpus/` u ovom repou:
 Proveri pre prvog pokretanja: `python scripts/proveri_korpus.py korpus-klijenta`. Greške se moraju ispraviti, a upozorenja treba pregledati (npr. JMBG koji će biti maskiran).
 
 ## 2. Lični tokeni
-`tokeni.txt` pored `docker-compose.yml`, jedan zaposleni po redu (`#` je komentar):
+`tokeni/tokeni.txt` pored `docker-compose.yml` (montira se ceo folder, pa se vidi i izmena iz editora koji čuva preimenovanjem), jedan zaposleni po redu (`#` je komentar):
 ```
 <dug-nasumican-token>:uprava:Marko Kovač
 <drugi>:kancelarija:Jelena Pavlović
@@ -29,7 +29,9 @@ Prvi start povlači `bge-m3` i `gemma3:4b` (nekoliko minuta), pa indeksira korpu
 ## 4. Posle instalacije
 - Prvi sastanak: 30 pitanja koja zaposleni stvarno postavljaju, upisana u `eval/pitanja.json`, i `python eval/run.py` kao početna mera.
 - Nedeljni izveštaj (kartica „Nedeljni izveštaj“) vlasniku svakog ponedeljka; praznine u znanju se zatvaraju pisanjem odgovora u aplikaciji.
-- Bekap: `sh scripts/backup.sh /putanja` iz cron-a svake noći (baza + korpus, čuva poslednjih 14).
+- Bekap iz cron-a svake noći (baza + korpus, čuva poslednjih 14). Baza je u Docker volumenu, pa bekap ide kroz kontejner:
+  `docker compose exec -T mozak sh scripts/backup.sh /data/backup && docker compose cp mozak:/data/backup ./backup`.
+  Skripta odbija da radi ako baze nema, umesto da tiho napravi praznu kopiju. Korpus klijenta je i u `./korpus-klijenta` na hostu.
 - Telegram bot za teren: `TELEGRAM_TOKEN` (od @BotFather) i `MOZAK_TELEGRAM_KORISNICI=chat_id:uloga,...`.
 
 Provereno 9.12.2026 (Colima, 10 GB): `docker compose up -d` podiže ollama 0.31.1, modeli i mozak (healthy). Proverene su prijava ličnim tokenom (401 bez tokena), `/ready`, odgovor sa izvorom („Dragan Mitić, tehnički direktor [1]“), upis u `data/mozak.db` koji preživljava ponovno pravljenje kontejnera i OCR skeniranog PDF-a. Sa 6 GB model pada pri učitavanju, a aplikacija tada kaže „Model trenutno ne odgovara“ umesto „nema odgovora“. Slika `ollama:0.12.6` je bila prestara za trenutni manifest gemma3 (412), pa je zakucana 0.31.1.

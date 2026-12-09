@@ -109,3 +109,32 @@ def test_missing_tokens_file_fails_before_index_load(monkeypatch, tmp_path):
     monkeypatch.setattr(api, "make_providers", lambda: pytest.fail("index load must not start with bad config"))
     with pytest.raises(ValueError, match="MOZAK_TOKENI_FAJL"):
         create_app()
+
+
+def test_token_file_replaced_by_rename_is_seen_and_broken_file_logged_once(tmp_path, caplog):
+    import os
+    from brain import security
+    p = tmp_path / "tokeni.txt"
+    p.write_text("a" * 20 + ":teren:Marko Kovač\n", encoding="utf-8")
+    t = security.Tokens.from_file(str(p))
+    st = os.stat(p)
+    new = tmp_path / "novi.txt"  # an editor saves by writing a new file and renaming it over the old one
+    new.write_text("b" * 20 + ":teren:Ana Ilić\n", encoding="utf-8")
+    os.utime(new, ns=(st.st_atime_ns, st.st_mtime_ns))  # same mtime: only the inode/size tells
+    os.replace(new, p)
+    t.refresh()
+    assert "a" * 20 not in t and t.names["b" * 20] == "Ana Ilić"
+    p.write_text("kratak:teren\n", encoding="utf-8")
+    with caplog.at_level("ERROR", logger="mozak"):
+        for _ in range(5):
+            t.refresh()
+    assert sum("tokeni nisu" in r.getMessage() for r in caplog.records) == 1
+    assert t.names["b" * 20] == "Ana Ilić"  # the broken file keeps the previous tokens
+
+
+def test_backup_refuses_missing_database(tmp_path):
+    import pytest
+    from brain.db import backup
+    with pytest.raises(FileNotFoundError):
+        backup(str(tmp_path / "nema.db"), str(tmp_path / "out.db"))
+    assert not (tmp_path / "nema.db").exists()
