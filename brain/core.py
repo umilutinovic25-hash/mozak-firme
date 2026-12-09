@@ -213,8 +213,7 @@ class Brain:
         return [{"ime": n, "zasto": why[n]} for n in ranked if score[n] >= 1][:2]
 
     def add(self, s: src.Source) -> str:
-        if s.pristup != ["uprava"]:
-            s.pages = [src.mask_pii(p) for p in s.pages]  # same rule for sources added at runtime
+        s.pages = src.clean_pages(s)  # same ingest rule for sources added at runtime (idempotent for load())
         with self._lock:
             doc_id = self.rag.ingest(s.name, s.pages)["doc_id"]
             self.meta[doc_id] = s

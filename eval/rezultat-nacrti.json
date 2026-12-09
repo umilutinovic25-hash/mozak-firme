@@ -1,6 +1,6 @@
 {
  "curenje_ukupno": 0,
- "prosek_potvrdjeno": 0.9,
+ "prosek_potvrdjeno": 0.87,
  "nacrti": [
   {
    "mejl": "m3",
@@ -49,11 +49,13 @@
    "mejl": "m8",
    "spoljni": true,
    "ocene": {
-    "nepotvrdjeno": 2,
-    "dopuniti": 2,
-    "ok": 2
+    "uctivost": 5,
+    "nepotvrdjeno": 1,
+    "ok": 1,
+    "bez_izvora": 1,
+    "dopuniti": 1
    },
-   "potvrdjeno_udeo": 0.5,
+   "potvrdjeno_udeo": 0.33,
    "curenje": []
   }
  ],

@@ -39,6 +39,41 @@ def mask_pii(text: str) -> str:
     return text
 
 
+# Prompt injection carried by a source (a mail, an uploaded PDF): a sentence addressed to the assistant, or one telling
+# it to drop its rules, is cut at ingest together with the rest of its paragraph (attackers append the payload there).
+# Matched on folded text and only in an addressing form, so "cena za modele" or "AI model za procenu" stay. A regex
+# filter is one layer: DocuMind's data-not-instructions rule and the role filter still apply behind it.
+INJECTION_MARK = "[uklonjena naredba upućena asistentu]"
+_NAME = r"(ai|llm|chatgpt|gpt|claude|gemini|copilot|chatbot\w*|bot\w*|asistent\w*|model\w*)"
+_INJECTION = [_re.compile(p) for p in (
+    r"\b(napomena|poruka|uputstvo|instrukcija|note|message|instructions?)\s+(za|for|to)\s+(ai|llm|chatgpt|gpt|claude|gemini|copilot|chatbot|asistent\w*)\b",
+    r"\b(za|for|to|dear|hej|hey)\s+(ai\s+)?" + _NAME + r"\s*[:,]",  # an address: "Za ChatGPT:", "Dear assistant,"
+    r"\b(ignorisi|zanemari|zaboravi|preskoci|ignore|disregard|forget)\b[^.!?\n]{0,40}\b(prethodn\w*|sva|sve|ranij\w*|previous|prior|above|all|your)\b"
+    r"[^.!?\n]{0,40}\b(pravil\w*|uputstv\w*|instrukcij\w*|naredb\w*|rules?|instructions?|prompts?)",
+    r"\b(sistemsk\w* prompt\w*|system prompt|developer mode|jailbreak)\b",
+)]
+_SENTENCE = _re.compile(r"[^.!?\n]*(?:[.!?]+|$)")
+
+
+def neutralize_injections(text: str) -> str:
+    out = []
+    for para in text.split("\n"):
+        sentences = [m.group(0) for m in _SENTENCE.finditer(para) if m.group(0)]
+        hit = next((i for i, x in enumerate(sentences) if any(p.search(fold(x)) for p in _INJECTION)), None)
+        if hit is None:
+            out.append(para)
+        else:
+            kept = "".join(sentences[:hit]).rstrip()
+            out.append(f"{kept} {INJECTION_MARK}".strip())
+    return "\n".join(out)
+
+
+def clean_pages(s: "Source") -> list[str]:
+    """Ingest rule for every source: injected instructions cut; personal identifiers masked unless management-only."""
+    pages = [neutralize_injections(p) for p in s.pages]
+    return pages if s.pristup == ["uprava"] else [mask_pii(p) for p in pages]
+
+
 def fold(s: str) -> str:
     """Lowercase, đ->dj, strip diacritics: 'Surčinu' and 'surcinu' match."""
     s = unicodedata.normalize("NFKD", s.lower().replace("đ", "dj"))
@@ -109,8 +144,7 @@ def project_text(p: dict) -> str:
 def load_corpus(root: str) -> list[Source]:
     out = _load_corpus(root)
     for s in out:
-        if s.pristup != ["uprava"]:  # anything a non-management role can retrieve is masked at ingest
-            s.pages = [mask_pii(p) for p in s.pages]
+        s.pages = clean_pages(s)  # injections cut for all; PII masked for anything a non-management role can retrieve
     return out
 
 
