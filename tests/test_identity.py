@@ -37,7 +37,7 @@ def test_audit_row_carries_person_from_token(brain, tmp_path):
     c = client(brain, tmp_path, security.parse_tokens(f"{TA}:teren:Petar Ilić,{TOLD}:kancelarija"))
     c.get("/api/izvori", headers={"authorization": f"Bearer {TA}"})
     c.get("/api/izvori", headers={"authorization": f"Bearer {TOLD}"})
-    rows = [json.loads(x) for x in open(tmp_path / "a.jsonl", encoding="utf-8")]
+    rows = list(reversed(security.AuditLog(str(tmp_path / "a.jsonl")).query()))
     assert [r.get("korisnik") for r in rows if r["akcija"] == "izvori"] == ["Petar Ilić", None]
 
 

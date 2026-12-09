@@ -24,6 +24,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from . import db
 from . import sources as src
 
 CSP = (
@@ -162,9 +163,8 @@ class AuditLog:
     from the client. Allowed and refused requests are both recorded."""
 
     def __init__(self, path: str | None):
-        self.path, self._lock = path, threading.Lock()
-        if path:
-            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        self.path = path
+        self._t = db.JsonTable(path) if path else None  # rows in data/mozak.db (table pristup)
 
     def write(self, *, action: str, role: str | None, status: int, request_id: str, user: str | None = None) -> None:
         if not self.path:
@@ -179,8 +179,7 @@ class AuditLog:
             "razlog": None if status < 400 else REASONS.get(status, "greska"),
             "status": status,
         }
-        with self._lock, open(self.path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        self._t.append(row)
 
     def tail(self, n: int = 200) -> list[dict]:
         return self.query(limit=n)
@@ -188,12 +187,11 @@ class AuditLog:
     def query(self, limit: int = 200, akcija: str | None = None, ishod: str | None = None, za: str | None = None,
               od: str | None = None, do: str | None = None) -> list[dict]:
         """Newest first. Filters: action, outcome (ok/odbijeno), role, and an inclusive date range (YYYY-MM-DD)."""
-        if not self.path or not os.path.exists(self.path):
+        if not self._t:
             return []
         out = []
-        with open(self.path, encoding="utf-8") as f:
-            for line in reversed(f.readlines()):
-                r = json.loads(line)
+        if True:
+            for r in reversed(self._t.rows()):
                 day = r["vreme"][:10]
                 if (akcija and r["akcija"] != akcija) or (ishod and r["ishod"] != ishod) or (za and r["uloga"] != za) \
                         or (od and day < od) or (do and day > do):

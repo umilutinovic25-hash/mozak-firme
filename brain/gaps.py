@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 import os
 import re
-import threading
 import uuid
 from datetime import datetime
 
+from . import db
 from .meetings import _fold
 
 MINUTES_SAVED = 5  # stated assumption for the time-saved estimate, shown in the UI next to the number
@@ -15,22 +15,11 @@ _STOP = {"koji", "koja", "koje", "kako", "kada", "koliko", "kolika", "gde", "sta
 
 
 class QuestionLog:
+    """Questions, ratings and closed gaps in data/mozak.db (see db.py): safe across the web, bot and MCP processes."""
+
     def __init__(self, path: str):
         self.path = path
-        self._lock = threading.Lock()
-        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-
-    def _read(self) -> list[dict]:
-        if not os.path.exists(self.path):
-            return []
-        with open(self.path, encoding="utf-8") as f:
-            return [json.loads(line) for line in f if line.strip()]
-
-    def _write(self, rows: list[dict]) -> None:
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
-        os.replace(tmp, self.path)
+        self._t = db.JsonTable(path)
 
     def record(self, question: str, role: str, answered: bool, sources: list[str], when: str | None = None,
                stamps: dict[str, str] | None = None) -> str:
@@ -47,32 +36,25 @@ class QuestionLog:
         }
         if stamps:  # content fingerprint of each cited source, for "what changed since you last asked"
             row["otisci"] = stamps
-        with self._lock, open(self.path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        self._t.append(row)
         return row["id"]
 
     def rate(self, qid: str, rating: int, comment: str | None = None) -> bool:
-        with self._lock:
-            rows = self._read()
-            for r in rows:
-                if r["id"] == qid:
-                    r["ocena"], r["komentar"] = rating, (comment or None)
-                    self._write(rows)
-                    return True
-        return False
+        def change(r: dict) -> bool:
+            r["ocena"], r["komentar"] = rating, (comment or None)
+            return True
+        return self._t.update([qid], change) > 0
 
     def close(self, ids: list[str]) -> int:
-        with self._lock:
-            rows, n = self._read(), 0
-            for r in rows:
-                if r["id"] in ids and not r["zatvoreno"]:
-                    r["zatvoreno"], n = True, n + 1
-            self._write(rows)
-            return n
+        def change(r: dict) -> bool:
+            if r["zatvoreno"]:
+                return False
+            r["zatvoreno"] = True
+            return True
+        return self._t.update(ids, change)
 
     def rows(self) -> list[dict]:
-        with self._lock:
-            return self._read()
+        return self._t.rows()
 
 
 def _terms(q: str) -> set[str]:

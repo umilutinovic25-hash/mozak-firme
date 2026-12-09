@@ -20,6 +20,7 @@ from email import policy
 from email.parser import BytesParser
 from email.utils import parseaddr, parsedate_to_datetime
 
+from . import db
 from . import sources as src
 from .core import Brain
 from .extras import ExtraError, _stamp, _text, _visible, _row
@@ -137,14 +138,11 @@ class ReadLog:
     """Who confirmed reading which version of a document. A new version (other content) needs a new confirmation."""
 
     def __init__(self, path: str):
-        self.path, self._lock = path, threading.Lock()
-        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        self.path = path
+        self._t = db.JsonTable(path)  # rows in data/mozak.db (table procitano)
 
     def rows(self) -> list[dict]:
-        if not os.path.exists(self.path):
-            return []
-        with self._lock, open(self.path, encoding="utf-8") as f:
-            return [json.loads(x) for x in f if x.strip()]
+        return self._t.rows()
 
     def confirm(self, brain: Brain, role: str, doc_id: str, name: str, verified: bool = False) -> dict:
         """verified: the name came from a personal token; otherwise the employee typed it (shown as such)."""
@@ -159,8 +157,7 @@ class ReadLog:
             return {"ok": True, "vec": True}
         row = {"naziv": s.name, "h": h, "ime": name, "uloga": role, "provereno": verified,
                "vreme": datetime.now().isoformat(timespec="seconds")}
-        with self._lock, open(self.path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        self._t.append(row)
         return {"ok": True, "vec": False}
 
     def status(self, brain: Brain, doc_id: str) -> dict:
@@ -432,27 +429,32 @@ def draft_for_gap(brain: Brain, question: str) -> dict:
 
 # ---- 20 shared conversation (same role only) -----------------------------------------------------------
 class ConvoStore:
+    """Shared conversations in data/mozak.db (table razgovori). An old razgovori/ folder of JSON files is imported once."""
+
     def __init__(self, folder: str):
         self.folder = folder
-        os.makedirs(folder, exist_ok=True)
+        self._t = db.JsonTable(folder, table="razgovori")
+        if os.path.isdir(folder):
+            have = {r.get("id") for r in self._t.rows()}
+            for fn in sorted(os.listdir(folder)):
+                cid = fn[:-5]
+                if fn.endswith(".json") and CONVO_ID.fullmatch(cid) and cid not in have:
+                    with open(os.path.join(folder, fn), encoding="utf-8") as f:
+                        self._t.append({"id": cid, **json.load(f)})
+            os.replace(folder, folder + ".uvezeno")
 
     def save(self, role: str, turns: list[dict]) -> str:
         cid = secrets.token_urlsafe(9)  # 12 url-safe chars, unguessable
         rows = [{"q": str(t.get("q", ""))[:1000], "a": str(t.get("a", ""))[:6000],
                  "izvori": [str(x)[:200] for x in (t.get("izvori") or [])][:8]} for t in turns[:20]]
-        with open(os.path.join(self.folder, cid + ".json"), "w", encoding="utf-8") as f:
-            json.dump({"uloga": role, "vreme": datetime.now().isoformat(timespec="seconds"), "poruke": rows}, f, ensure_ascii=False)
+        self._t.append({"id": cid, "uloga": role, "vreme": datetime.now().isoformat(timespec="seconds"), "poruke": rows})
         return cid
 
     def load(self, cid: str, role: str) -> dict:
-        p = os.path.join(self.folder, cid + ".json")
-        if not CONVO_ID.fullmatch(cid) or not os.path.exists(p):
-            raise ExtraError("Razgovor ne postoji", 404)
-        with open(p, encoding="utf-8") as f:
-            d = json.load(f)
-        if d["uloga"] != role:
+        d = self._t.get(cid) if CONVO_ID.fullmatch(cid) else None
+        if d is None or d["uloga"] != role:
             raise ExtraError("Razgovor ne postoji", 404)  # same answer for another role and a missing link
-        return d
+        return {k: v for k, v in d.items() if k != "id"}
 
 
 # ---- 22 weekly plan ------------------------------------------------------------------------------------
