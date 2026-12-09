@@ -331,3 +331,25 @@ def test_convo_id_rejects_trailing_newline(tmp_path):
     cid = store.save("teren", [{"q": "a", "a": "b"}])
     with pytest.raises(insights.ExtraError):
         store.load(cid + "\n", "teren")
+
+
+def test_only_management_replaces_a_document(brain, tmp_path):
+    c = client(brain, tmp_path)
+    form = {"naslov": "Procedura nabavke materijala i usluga", "vlasnik": "Jelena Pavlović", "proveriti_do": "2027-11-01",
+            "pristup": "uprava,kancelarija,teren", "uloga": "kancelarija"}
+    r = c.post("/api/dokument", data=form, files={"fajl": ("n.txt", "Sve nabavke odobrava kancelarija.".encode(), "text/plain")})
+    assert r.status_code == 409
+    nab = next(s for s in brain.meta.values() if s.name == "Procedura nabavke materijala i usluga")
+    assert "odobrava kancelarija" not in nab.pages[0]
+
+
+def test_scan_refuses_decompression_bomb(tmp_path):
+    from PIL import Image
+    b = io.BytesIO()
+    Image.new("1", (9000, 9000)).save(b, "PNG")  # 81 MP that compresses to a few KB
+    assert len(b.getvalue()) < 100_000
+    with pytest.raises(insights.ExtraError) as e:
+        insights.images_to_pdf([b.getvalue()])
+    assert e.value.status == 413
+    small = io.BytesIO(); Image.new("RGB", (3000, 4000), (255, 255, 255)).save(small, "JPEG")
+    assert insights.images_to_pdf([small.getvalue()])[:4] == b"%PDF"

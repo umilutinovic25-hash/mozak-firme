@@ -294,8 +294,9 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         import shutil
 
         same = insights.find_same_title(brain, title)
-        if same and role not in same[1].pristup:
-            same = None  # cannot replace a document the role cannot see: it becomes a separate one
+        if same and role != "uprava":
+            # only management replaces a document (the index keys sources by title, so a second one would replace it too)
+            raise HTTPException(409, "Dokument sa tim naslovom već postoji. Novu verziju dodaje uprava, ili izaberi drugi naslov.")
         archived = insights.archive_current(brain, same[1], datetime.now()) if same else None
         try:
             path = meetings.write_document(brain.corpus_dir, title, pages, roles, owner, review, original, today(), public,
@@ -492,6 +493,8 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
             raise HTTPException(403, "Dokumente dodaju uprava i kancelarija")
         if not 1 <= len(slike) <= 12:
             raise HTTPException(422, "Skeniraj od 1 do 12 strana")
+        if insights.find_same_title(brain, naslov) and role != "uprava":  # before the slow OCR work
+            raise HTTPException(409, "Dokument sa tim naslovom već postoji. Novu verziju dodaje uprava, ili izaberi drugi naslov.")
         blobs, pages = [], []
         for f in slike:
             data = await f.read(security.IMAGE_LIMIT + 1)
@@ -502,7 +505,10 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
             except extras.ExtraError as e:
                 raise HTTPException(e.status, f"{f.filename}: {e}")
             blobs.append(data)
-        pdf = await run_in_threadpool(insights.images_to_pdf, blobs)
+        try:
+            pdf = await run_in_threadpool(insights.images_to_pdf, blobs)
+        except extras.ExtraError as e:
+            raise HTTPException(e.status, str(e))
         roles = [r.strip() for r in pristup.split(",")]
         if role == "kancelarija":
             roles = [r for r in roles if r != "uprava"] + ["uprava"]

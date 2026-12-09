@@ -362,17 +362,33 @@ def _append_mail(brain: Brain, m: dict, roles: list[str], project: str | None) -
 
 
 # ---- 17 camera scan: many photos -> one PDF + text ------------------------------------------------------
+PAGE_PIXELS = 40_000_000  # a phone photo is 12-48 MP; a tiny file that decodes to more is a decompression bomb
+SCAN_PIXELS = 200_000_000
+PAGE_SIDE = 2000  # pages are downscaled before they are kept: enough to read, small in memory
+
+
 def images_to_pdf(images: list[bytes]) -> bytes | None:
     try:
         from PIL import Image
     except ImportError:
         return None
-    pages = []
+    import warnings
+
+    pages, budget = [], SCAN_PIXELS
     for data in images:
         try:
-            im = Image.open(io.BytesIO(data))
-            im.load()
-            pages.append(im.convert("RGB"))
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                im = Image.open(io.BytesIO(data))  # reads the header only: size is known before decoding
+                w, h = im.size
+                if w * h > PAGE_PIXELS or w * h > budget:
+                    raise ExtraError("Slika je prevelika (previše piksela)", 413)
+                budget -= w * h
+                im.draft("RGB", (PAGE_SIDE, PAGE_SIDE))  # JPEG decodes at reduced size
+                im.thumbnail((PAGE_SIDE, PAGE_SIDE))
+                pages.append(im.convert("RGB"))
+        except ExtraError:
+            raise
         except Exception:
             continue  # HEIC without a plugin etc.: the text still comes from OCR
     if not pages:
