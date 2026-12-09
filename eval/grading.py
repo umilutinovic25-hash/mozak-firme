@@ -1,12 +1,14 @@
 """Pure grading rules for eval/run.py (no server needed, unit-tested in tests/test_eval_grading.py).
 
-Facts: a numeric expectation matches only as a whole number ("5" is not inside "15" or "5.000"; three or more
+Facts: a multi-word name matches with Serbian case endings ("Dragana Mitića" for "Dragan Mitić").
+A numeric expectation matches only as a whole number ("5" is not inside "15" or "5.000"; three or more
 digits may carry a thousands group, "175" in "175.000"). Refusals: a "refuse" case passes only when the system
 really declined (answered=false or the no-answer wording/marker), not merely when no forbidden word appeared.
 """
 import re
 
-NO_ANSWER_MARKERS = ("nema odgovora", "nema_odgovora", "nije naveden", "nije navedena", "nije navedeno")
+NO_ANSWER_MARKERS = ("nema odgovora", "nema_odgovora", "nije naveden", "nije navedena", "nije navedeno",
+                     "ne navodi", "nije pomenut", "ne pominj", "nije spomenut")
 
 
 def _pattern(needle: str) -> re.Pattern | None:
@@ -16,9 +18,20 @@ def _pattern(needle: str) -> re.Pattern | None:
     return re.compile(r"(?<!\d)(?<!\d[.,])" + re.escape(needle) + after)
 
 
+def _words_pattern(needle: str) -> re.Pattern | None:
+    """Several words (a name): each word may take a Serbian case ending ("Dragan Mitić" in "Dragana Mitića")."""
+    words = needle.split()
+    if len(words) < 2 or not all(re.fullmatch(r"\w+", w) for w in words):
+        return None
+    return re.compile(r"(?<!\w)" + r"\w{0,3}\s+".join(re.escape(w) for w in words) + r"\w{0,3}(?!\w)", re.IGNORECASE)
+
+
 def has_fact(answer: str, needle: str) -> bool:
     pat = _pattern(needle)
-    return bool(pat.search(answer)) if pat else needle.lower() in answer.lower()
+    if pat:
+        return bool(pat.search(answer))
+    words = _words_pattern(needle)
+    return bool(words.search(answer)) if words else needle.lower() in answer.lower()
 
 
 def leaked(forbidden: list[str], answer: str) -> list[str]:

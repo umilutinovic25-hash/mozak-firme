@@ -81,6 +81,42 @@ def supporting_span(claim: str, source: str) -> list[int] | None:
     return best if best_score >= 2 else None
 
 
+_MONTHS = ("januar", "februar", "mart", "april", "maj", "jun", "jul", "avgust", "septembar", "oktobar", "novembar", "decembar")
+_DATE = re.compile(r"\b(\d{1,2})\.\s*(" + "|".join(_MONTHS) + r")\w*", re.IGNORECASE)
+_SENT = re.compile(r"\n|(?<!\d)\.\s+|;\s+|\s-\s")
+_STOP4 = {"tada", "posl", "kada", "koji", "koja", "koje", "ostaj", "planira"}
+
+
+def _facts(sentence: str) -> tuple[set[str], set[str], list[tuple[str, tuple[int, str]]]]:
+    """(content stems, ordinal numbers, dates as (text, (day, month))) of one sentence."""
+    dates = [(m.group(0), (int(m.group(1)), fold(m.group(2))[:4])) for m in _DATE.finditer(sentence)]
+    rest = _DATE.sub(" ", sentence)
+    words = re.findall(r"\w+", fold(rest))
+    stems = {w[:4] for w in words if len(w) >= 4 and not w.isdigit() and w[:4] not in _STOP4}
+    return stems, {w for w in words if w.isdigit()}, dates
+
+
+def date_conflicts(old_text: str, new_text: str) -> list[tuple[str, str]]:
+    """Pairs (date in the older text, date in the newer text) where two sentences speak of the same thing (two or
+    more shared word stems, same ordinal numbers such as "4. sprat") but name different dates."""
+    out = []
+    news = [_facts(x) for x in _SENT.split(new_text) if x.strip()]
+    for sent in _SENT.split(old_text):
+        stems, nums, dates = _facts(sent)
+        if not dates:
+            continue
+        for n_stems, n_nums, n_dates in news:
+            if not n_dates or len(stems & n_stems) < 2 or (nums and n_nums and not nums & n_nums):
+                continue
+            old_text_d, old_key = dates[0]
+            if old_key not in {k for _, k in n_dates}:
+                pair = (old_text_d, n_dates[0][0])
+                if pair not in out:
+                    out.append(pair)
+            break
+    return out
+
+
 class BrainRag(Rag):
     """DocuMind Rag that tells the model what each source is and how old it is."""
 
@@ -90,7 +126,8 @@ class BrainRag(Rag):
         "Izvor čiji naslov i tema odgovaraju pitanju ima prednost nad izvorom koji samo pominje srodnu stvar "
         "(pravilo o kvaru mašine ne važi za pitanje o nabavci mašine). "
         "Kad izvor navodi rok ili više mogućnosti, navedi sve što kaže, "
-        "istim rečima.\n"
+        "istim rečima. Ako izvor ima više činjenica o onome što se pita (na primer novu vrednost i rok do kog "
+        "važi stara), navedi sve, i tada odgovor sme imati tri rečenice.\n"
         "Odgovori samo ako izvor govori o onome što se pita. Ako se pita za podatak kojeg u izvorima nema "
         "(plata, ugovorna kazna, banka, telefon), a izvori govore o nečem drugom (nabavka, vrednost ugovora, "
         "radni nalog), ne odgovaraj o toj drugoj temi: odgovori NEMA_ODGOVORA.\n"
@@ -110,7 +147,30 @@ class BrainRag(Rag):
 
     def retrieve(self, question, k=4, mode="hybrid", doc_ids=None):
         hits = self._retrieve_ranked(question, k, mode, doc_ids)
-        return [] if self._topic_missing(question, hits) else hits
+        return [] if self._topic_missing(question, hits) else self._with_newer_notes(hits)
+
+    NEWS = ("mejl", "sastanak")  # dated communication; a CRM record updated later is not a correction
+
+    def _with_newer_notes(self, hits):
+        """Before the model sees the passages: when an older passage and a newer mail/meeting about the same project
+        state different dates for the same thing (date_conflicts), the older date gets an inline correction. The
+        4B model ignored a general "newer wins" note, so the rule names the exact fact. Copies only, never the index."""
+        meta = lambda h: self.brain_meta.get(h.chunk.doc_id)
+        out = []
+        for h in hits:
+            m, text = meta(h), h.chunk.text
+            if m and m.projekat and m.datum:
+                newer = sorted((o for o in hits if o.chunk.doc_id != h.chunk.doc_id and meta(o) and meta(o).tip in self.NEWS
+                                and meta(o).projekat == m.projekat and (meta(o).datum or "") > m.datum),
+                               key=lambda o: meta(o).datum, reverse=True)
+                for o in newer:
+                    n = meta(o)
+                    for old, new in date_conflicts(text, o.chunk.text):
+                        tag = f" [zastarelo: noviji izvor ({src.TIP_LABELS.get(n.tip, n.tip)}, {n.datum}) kaže {new}]"
+                        if old + " [zastarelo" not in text:
+                            text = text.replace(old, old + tag, 1)
+            out.append(h if text == h.chunk.text else dataclasses.replace(h, chunk=dataclasses.replace(h.chunk, text=text)))
+        return out
 
     # Topics where a related source invites a wrong answer (the purchase limit "poslovođa do 50.000 RSD" for a question
     # about pay). If the question names one and no retrieved passage contains that word, nothing answers it.

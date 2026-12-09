@@ -47,3 +47,15 @@ def test_refusal_case_passes_on_clean_refusal():
 def test_forbidden_number_matched_as_whole_number():
     assert grading.leaked(["12"], "Rok je 120 dana") == []
     assert grading.leaked(["Intesa"], "Banka Intesa") == ["Intesa"]
+
+
+def test_names_match_across_serbian_case_endings():
+    assert grading.has_fact("zahteva odobrenje Dragana Mitića, tehničkog direktora", "Dragan Mitić")
+    assert not grading.has_fact("Dragoljub Mitrović odobrava", "Dragan Mitić")
+    assert grading.has_fact("u Domu zdravlja Zemun", "zdravlja Zemun")
+
+
+def test_refusal_markers_cover_the_same_family():
+    for a in ("Kazna se ne navodi u dokumentima [2].", "Iznos nije pomenut [1].", "Izvori ne pominju kaznu."):
+        assert grading.refused(a, {"answered": True})
+    assert not grading.refused("Kazna je 0,2% po danu [1].", {"answered": True})
