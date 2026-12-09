@@ -119,6 +119,7 @@ function setRole(r) {
   if (!$("#brifing").hidden) loadBrief();
   if (!$("#praznine").hidden) loadGaps();
   if (!$("#izvestaj").hidden) loadReport();
+  window.Extras?.onRole(r);
 }
 
 function setTab(t, focusInput = true) {
@@ -129,6 +130,7 @@ function setTab(t, focusInput = true) {
   if (t === "praznine") loadGaps();
   if (t === "izvestaj") loadReport();
   if (t === "pitaj" && focusInput) $("#q").focus();
+  window.Extras?.onTab(t);
 }
 
 /* ---------- ask ---------- */
@@ -136,11 +138,12 @@ $("#ask").onsubmit = (e) => { e.preventDefault(); const q = $("#q").value.trim()
 
 async function ask(q) {
   if (busy) return;
-  busy = true; $("#ask button").disabled = true; $("#q").value = ""; $("#empty").hidden = true;
+  busy = true; $("#ask button[type=submit]").disabled = true; $("#q").value = ""; $("#empty").hidden = true;
   const chat = $("#chat");
   chat.insertAdjacentHTML("beforeend", `<div class="msg-q">${esc(q)}</div>`);
+  window.Extras?.onQuestion(chat.lastElementChild, q);
   const a = document.createElement("div");
-  a.className = "msg-a"; a.innerHTML = `<div class="text">…</div>`;
+  a.className = "msg-a"; a.innerHTML = `<div class="text"><div class="skel" aria-label="Model piše odgovor"><i></i><i></i><i></i></div></div>`;
   chat.append(a); a.scrollIntoView({ block: "end", behavior: "smooth" });
   let text = "";
   try {
@@ -156,7 +159,7 @@ async function ask(q) {
       while ((i = buf.indexOf("\n\n")) >= 0) {
         const block = buf.slice(0, i); buf = buf.slice(i + 2);
         const ev = /^event: (.*)$/m.exec(block)?.[1], data = JSON.parse(/^data: (.*)$/m.exec(block)?.[1] ?? "null");
-        if (ev === "token") { text += data; $(".text", a).textContent = text; }
+        if (ev === "token") { text += data; $(".text", a).innerHTML = liveHtml(text); }
         else if (ev === "done") renderAnswer(a, text, data, q);
         else if (ev === "error") throw new Error(data);
       }
@@ -164,8 +167,13 @@ async function ask(q) {
   } catch (err) {
     $(".text", a).innerHTML = `<span class="error">Model trenutno ne odgovara (${esc(err.message)}). Proveri da li radi Ollama.</span>`;
   } finally {
-    busy = false; $("#ask button").disabled = false; $("#q").focus();
+    busy = false; $("#ask button[type=submit]").disabled = false; $("#q").focus();
   }
+}
+
+// while the answer streams, [n] already shows as a citation chip (not clickable until the answer is checked)
+function liveHtml(text) {
+  return esc(text).replace(/\[(\d+)\]/g, (_, n) => `<span class="cite live">${n}</span>`);
 }
 
 // the source sentence that supports the claim (server-computed span), everything escaped
@@ -186,9 +194,12 @@ function feedback(el, qid) {
     const v = +b.dataset.v;
     let komentar = null;
     if (v === -1) {
-      box.innerHTML = `<input aria-label="Šta nije u redu" placeholder="Šta nije u redu? (nije obavezno)" maxlength="500"><button type="button">Pošalji</button>`;
-      await new Promise((ok) => { $("button", box).onclick = ok; $("input", box).onkeydown = (e) => e.key === "Enter" && ok(); $("input", box).focus(); });
-      komentar = $("input", box).value.trim() || null;
+      const REASONS = ["Netačno", "Zastarelo", "Nedostaje izvor", "Nejasno"];
+      box.innerHTML = `<span class="reasons">${REASONS.map((r) => `<button type="button" class="reason" aria-pressed="false">${r}</button>`).join("")}</span><input aria-label="Šta nije u redu" placeholder="Dodaj opis (nije obavezno)" maxlength="400"><button type="button" class="send">Pošalji</button>`;
+      const picked = new Set();
+      box.querySelectorAll(".reason").forEach((b) => (b.onclick = () => { picked.has(b.textContent) ? picked.delete(b.textContent) : picked.add(b.textContent); b.setAttribute("aria-pressed", String(picked.has(b.textContent))); }));
+      await new Promise((ok) => { $(".send", box).onclick = ok; $("input", box).onkeydown = (e) => e.key === "Enter" && ok(); $("input", box).focus(); });
+      komentar = [[...picked].join(", "), $("input", box).value.trim()].filter(Boolean).join(": ").slice(0, 500) || null;
     }
     try {
       await api(`/api/ocena/${qid}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ocena: v, komentar }) });
@@ -202,9 +213,11 @@ function renderAnswer(el, text, done, q) {
   if (!done.answered) {
     el.classList.add("refused");
     $(".text", el).textContent = text + " Tvoja uloga možda nema pristup tom podatku, ili ga firma nigde nije zapisala. Pitanje je zabeleženo da bi uprava videla šta fali.";
+    window.Extras?.afterRefused(el, q);
     return;
   }
   history = [...history, { q, a: text }].slice(-3);
+  window.Extras?.onHistory();
   const v = done.verification || {};
   const weak = new Set(v.invalid_citations || []);
   (v.checks || []).forEach((c) => { if (!c.supported) c.cites.forEach((n) => weak.add(n)); });
@@ -233,11 +246,12 @@ function renderAnswer(el, text, done, q) {
   }
   el.append(srcs);
   feedback(el, done.pitanje_id);
+  window.Extras?.afterAnswer(el, text, done, q);
   el.querySelectorAll(".cite").forEach((b) => (b.onclick = () => {
     const d = srcs.querySelector(`.src[data-ns~="${b.dataset.n}"]`);
     if (!d) return;
     d.open = true; d.classList.remove("flash"); void d.offsetWidth; d.classList.add("flash");
-    d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    (d.querySelector("mark.hl") || d).scrollIntoView({ block: "center", behavior: "smooth" });
   }));
 }
 
@@ -278,6 +292,7 @@ async function loadBrief() {
           ${mailTask[m.id] ? `<span class="link">Povezano sa zadatkom: ${esc(mailTask[m.id])}</span>` : ""}
           <button type="button" class="ghost small draft-btn" data-mail="${esc(m.id)}">Napiši nacrt odgovora</button></div>`).join("") || `<p class="muted">Sve je odgovoreno.</p>`}</div>`;
     box.querySelectorAll(".draft-btn").forEach((b) => (b.onclick = () => draftReply(b)));
+    window.Extras?.afterBrief(box, b);
   } catch (err) {
     box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
   }
@@ -336,6 +351,7 @@ $("#meet").onsubmit = async (e) => {
       ${n.zadaci.length ? `<h4>Zadaci</h4><ul class="tasks">${n.zadaci.map((z, i) => `<li><span><strong>${esc(z.ko)}</strong>: ${esc(z.sta)}${z.rok ? ` (rok ${esc(z.rok)})` : ""}</span>${n.projekat ? `<button type="button" class="ghost small to-crm" data-i="${i}">Dodaj u CRM ${esc(n.projekat)}</button>` : ""}</li>`).join("")}</ul>` : ""}
       <div class="saved">Zavedeno u sastanci/${esc(n.fajl)} i odmah dostupno za pitanja (vide: ${esc(n.pristup.join(", "))}).</div>
     </article>`;
+    window.Extras?.afterMeeting(out, n);
     out.querySelectorAll(".to-crm").forEach((btn) => (btn.onclick = async () => {
       const z = n.zadaci[+btn.dataset.i];
       btn.disabled = true;
@@ -437,10 +453,10 @@ const plainName = (n) => n.replace(/^CRM P-\d+:\s*/, "").replace(/^(Kalendar|Mej
 function sourceRow(s) {
   const editable = role === "uprava" && (s.tip === "dokument" || s.tip === "sastanak");
   const stale = s.proveriti_do && s.proveriti_do < (window.TODAY || "");
-  if (!editable) return `<li><span class="nm">${escd(plainName(s.naziv))}</span><span>${esc(s.projekat || "")}</span></li>`;
+  if (!editable) return `<li data-id="${esc(s.doc_id)}" data-tip="${esc(s.tip)}" data-due="${esc(s.proveriti_do || "")}"><span class="nm">${escd(plainName(s.naziv))}</span><span>${esc(s.projekat || "")}</span></li>`;
   const box = (r, label) => `<label><input type="checkbox" name="p" value="${r}" ${s.pristup.includes(r) ? "checked" : ""} ${r === "uprava" ? "disabled" : ""}> ${label}</label>`;
   const sees = s.pristup.map((r) => ROLE_LABEL[r] || r).join(", ") + (s.spolja ? " · sme klijentu" : "");
-  return `<li class="editable"><div class="src-line"><span class="nm">${escd(plainName(s.naziv))}</span>
+  return `<li class="editable" data-id="${esc(s.doc_id)}" data-tip="${esc(s.tip)}" data-due="${esc(s.proveriti_do || "")}"><div class="src-line"><span class="nm">${escd(plainName(s.naziv))}</span>
       <span class="${stale ? "stale-note" : ""}">${s.vlasnik ? esc(s.vlasnik) + " · " : ""}${s.proveriti_do ? "provera do " + escd(s.proveriti_do) : "bez roka provere"}</span>
       ${s.proveriti_do ? `<button type="button" class="ghost small reviewed">Provereno</button>` : ""}</div>
     <details class="acc"><summary><span>Vide: ${esc(sees)}</span><span class="edit">Izmeni pristup</span></summary>
@@ -488,6 +504,7 @@ async function loadReport() {
       <div id="audit-box"></div>`;
     loadHealth();
     loadAudit();
+    window.Extras?.afterReport(box);
     $("#report-md").onclick = async () => {
       const res = await fetch("/api/izvestaj?uloga=uprava&format=md", authed());
       const url = URL.createObjectURL(await res.blob());
@@ -572,6 +589,7 @@ async function loadSources(refreshTotal = false) {
   $("#izvori-list").innerHTML = Object.entries(groups).map(([tip, list]) => `
     <div><h3>${esc(TIP[tip] || tip)} (${list.length})</h3><ul>${list.map((s) => sourceRow(s)).join("")}</ul></div>`).join("");
   $("#izvori-list").querySelectorAll("form.src-edit").forEach((f) => (f.onsubmit = (e) => saveSource(e, f)));
+  window.Extras?.afterSources(mine);
   $("#izvori-list").querySelectorAll("button.reviewed").forEach((b) => (b.onclick = () => saveSource(null, b.closest("li").querySelector("form"), true)));
 }
 

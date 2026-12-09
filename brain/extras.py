@@ -18,6 +18,7 @@ from .gaps import _STOP, QuestionLog
 from .sources import fold
 
 LANGS = {"en": "engleski", "ru": "ruski", "hu": "mađarski", "ro": "rumunski", "de": "nemački"}
+MAX_CHECK_SENTENCES = 25
 PROJECT = re.compile(r"^P-\d{3}$")
 
 
@@ -248,10 +249,14 @@ def check_text(brain: Brain, role: str, text: str) -> dict:
         raise ExtraError("Nalepi tekst za proveru")
     allowed = brain.allowed(role) or {"__none__"}
     out = []
+    seen: set[str] = set()
     for raw in _SPLIT.split(text[:6000]):
         s = raw.strip()
-        if not s:
+        if not s or s in seen:
             continue
+        seen.add(s)
+        if len(seen) > MAX_CHECK_SENTENCES:  # each sentence costs a retrieval: bound the work of one request
+            raise ExtraError(f"Tekst ima više od {MAX_CHECK_SENTENCES} rečenica, proveri ga u delovima")
         if _GREETING.match(s) or len(s.split()) <= 3:
             out.append({"tekst": s, "ocena": "uctivost", "izvor": None})
             continue

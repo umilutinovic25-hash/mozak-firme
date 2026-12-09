@@ -10,6 +10,7 @@
 <meta name="color-scheme" content="light dark">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="extras.css">
 </head>
 <body>
 <header class="top">
@@ -22,13 +23,23 @@
   </div>
   <div class="role" role="radiogroup" aria-label="Uloga" id="roles"></div>
   <span class="today" id="danas"></span>
+  <div class="tools" id="tools">
+    <button type="button" class="icon-btn" id="btn-palette" aria-label="Pretraga i komande (Ctrl ili Cmd + K)" title="Pretraga i komande (Ctrl/Cmd+K)"></button>
+    <button type="button" class="icon-btn" id="btn-watch" aria-label="Praćene teme" title="Praćene teme" hidden></button>
+    <button type="button" class="icon-btn" id="btn-theme" aria-label="Tema" title="Tema"></button>
+    <button type="button" class="icon-btn" id="btn-demo" aria-label="Vodič kroz demo" title="Vodič kroz demo"></button>
+  </div>
 </header>
+<div class="strip" id="strip" aria-live="polite"><span class="strip-text" id="strip-text"></span><span class="dots" id="dots" aria-hidden="true"></span></div>
 
 <nav class="tabs" role="tablist">
   <button role="tab" data-tab="pitaj" aria-selected="true">Pitaj</button>
   <button role="tab" data-tab="brifing" aria-selected="false">Brifing za danas</button>
   <button role="tab" data-tab="sastanak" aria-selected="false">Zavedi sastanak</button>
+  <button role="tab" data-tab="projekti" aria-selected="false">Projekti</button>
   <button role="tab" data-tab="izvori" aria-selected="false">Izvori <span id="izvori-broj" class="count"></span></button>
+  <button role="tab" data-tab="uvod" aria-selected="false">Novi u firmi</button>
+  <button role="tab" data-tab="provera" aria-selected="false">Proveri tekst</button>
   <button role="tab" data-tab="praznine" aria-selected="false" id="tab-praznine" hidden>Praznine u znanju</button>
   <button role="tab" data-tab="izvestaj" aria-selected="false" id="tab-izvestaj" hidden>Nedeljni izveštaj</button>
 </nav>
@@ -41,8 +52,12 @@
         <div class="chips" id="primeri"></div>
       </div>
     </div>
+    <div class="convo" id="convo" hidden><span id="convo-text"></span><button type="button" class="ghost small" id="convo-new">Novi razgovor</button></div>
     <form id="ask" class="ask">
       <input id="q" autocomplete="off" placeholder="Npr. ko odobrava nabavku od 200.000 dinara?" aria-label="Pitanje">
+      <button type="button" class="icon-btn" id="btn-mic" aria-label="Pitaj glasom" title="Pitaj glasom" hidden></button>
+      <button type="button" class="icon-btn" id="btn-photo" aria-label="Pitaj sa slike" title="Pročitaj tekst sa slike" hidden></button>
+      <input type="file" id="photo-file" accept="image/*" capture="environment" hidden>
       <button type="submit">Pitaj</button>
     </form>
   </section>
@@ -69,6 +84,9 @@
     <div id="meet-out"></div>
   </section>
 
+  <section id="projekti" class="panel" role="tabpanel" hidden></section>
+  <section id="uvod" class="panel" role="tabpanel" hidden></section>
+  <section id="provera" class="panel" role="tabpanel" hidden></section>
   <section id="izvori" class="panel" role="tabpanel" hidden>
     <form id="upload" class="upload" hidden>
       <h2>Dodaj dokument</h2>
@@ -95,6 +113,15 @@
     <div id="izvestaj-body"><p class="muted">Učitavam…</p></div>
   </section>
 </main>
+<aside id="sidepanel" class="sidepanel" aria-label="Izvor" hidden></aside>
+<div id="palette" class="palette" role="dialog" aria-modal="true" aria-label="Pretraga i komande" hidden>
+  <div class="palette-box"><input id="palette-q" autocomplete="off" placeholder="Traži izvore, projekte i komande…" aria-label="Pretraga"><ul id="palette-list" role="listbox"></ul>
+  <p class="palette-help muted">↑↓ biranje · Enter otvara · Esc zatvara · ? prečice</p></div>
+</div>
+<div id="help" class="palette" role="dialog" aria-modal="true" aria-label="Prečice na tastaturi" hidden><div class="palette-box" id="help-box"></div></div>
+<div id="demo-bar" class="demo-bar" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="app.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

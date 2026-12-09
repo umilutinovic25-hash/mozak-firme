@@ -29,7 +29,7 @@ CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
     "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'"
 )
-MODEL_PATHS = ("/api/pitaj", "/api/nacrt", "/api/sastanak", "/api/brifing", "/api/prevedi", "/api/proveri-tekst")
+MODEL_PATHS = ("/api/pitaj", "/api/nacrt", "/api/sastanak", "/api/brifing", "/api/prevedi", "/api/proveri-tekst", "/api/slika")
 
 
 def parse_tokens(spec: str | None) -> dict[str, str]:
@@ -154,6 +154,7 @@ def audit_csv(rows: list[dict]) -> str:
     return buf.getvalue()
 
 
+IMAGE_LIMIT = 6 * 1024 * 1024  # photo for OCR: smaller than a document
 UPLOAD_LIMIT = 11 * 1024 * 1024  # a bit above the 10 MB document cap: refused on Content-Length before the body is read
 ACCESS_LOG = logging.getLogger("mozak.access")
 
@@ -293,8 +294,8 @@ class Guard(BaseHTTPMiddleware):
             if role is None:
                 return self._deny(request, 401, "Potreban je token")
             request.state.token_role = role
-        if request.url.path == "/api/dokument" and request.headers.get("content-length", "0").isdigit() \
-                and int(request.headers["content-length"]) > UPLOAD_LIMIT:
+        limit = {"/api/dokument": UPLOAD_LIMIT, "/api/slika": IMAGE_LIMIT}.get(request.url.path)
+        if limit and request.headers.get("content-length", "0").isdigit() and int(request.headers["content-length"]) > limit:
             return self._deny(request, 413, "Fajl je prevelik")
         if self.rate and request.url.path in MODEL_PATHS and not request.state.is_eval \
                 and not self.rate.allow(presented if self.tokens else client_key(request.client.host if request.client else "?")):

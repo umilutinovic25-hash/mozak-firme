@@ -138,3 +138,15 @@ def test_api_followups_in_done_event(brain, tmp_path):
     c = client(brain, tmp_path)
     r = c.post("/api/pitaj", json={"pitanje": "Ko odobrava nabavku od 200.000 dinara?", "uloga": "teren"})
     assert "event: done" in r.text and '"predlozi"' in r.text
+
+
+def test_check_text_is_bounded(brain):
+    with pytest.raises(extras.ExtraError):
+        extras.check_text(brain, "uprava", " ".join(f"Rečenica broj {i} govori o betonu i armaturi." for i in range(40)))
+
+
+def test_image_route_is_rate_limited_and_size_capped(brain, tmp_path):
+    assert "/api/slika" in security.MODEL_PATHS
+    c = client(brain, tmp_path)
+    big = b"0" * (security.IMAGE_LIMIT + 10)
+    assert c.post("/api/slika", files={"fajl": ("x.png", big)}, data={"uloga": "teren"}).status_code == 413

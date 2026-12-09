@@ -8,6 +8,7 @@ from datetime import date
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 import httpx
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -384,10 +385,13 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     @app.post("/api/slika")
     async def slika(request: Request, fajl: UploadFile = File(...), uloga: str | None = Form(None)):
         role_or_400(request, uloga)
-        data = await fajl.read(UPLOAD_MAX + 1)
-        if len(data) > UPLOAD_MAX:
-            raise HTTPException(413, f"Slika je veća od {UPLOAD_MAX // 1024 // 1024} MB")
-        return {"tekst": extra(extras.ocr_image, fajl.filename or "slika", data)}
+        data = await fajl.read(security.IMAGE_LIMIT + 1)
+        if len(data) > security.IMAGE_LIMIT:
+            raise HTTPException(413, f"Slika je veća od {security.IMAGE_LIMIT // 1024 // 1024} MB")
+        try:  # OCR is slow and blocking: keep it off the event loop
+            return {"tekst": await run_in_threadpool(extras.ocr_image, fajl.filename or "slika", data)}
+        except extras.ExtraError as e:
+            raise HTTPException(e.status, str(e))
 
     web = os.path.join(ROOT, "web")
     if os.path.isdir(web):

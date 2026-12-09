@@ -29,6 +29,13 @@ Snimak (54 s, [pun video](docs/demo.mp4)): pitanje sa terena sa citatima iz zapi
 - **Praznine u znanju (uprava):** pitanja bez odgovora, grupisana po značenju, i odgovori ocenjeni kao nekorisni. Odgovor koji uprava napiše postaje dokument sa vlasnikom i datumom provere. Sve se može izvesti kao slučajevi za evaluaciju.
 - **MCP server:** `MOZAK_ULOGA=kancelarija .venv/bin/python -m brain.mcp_server`. Ulogu određuje onaj ko pokreće server, a ne model.
 - **Telegram bot za teren:** `TELEGRAM_TOKEN=… MOZAK_TELEGRAM_KORISNICI="chat_id:teren,…" .venv/bin/python -m brain.telegram_bot`. Nepoznat chat dobija samo svoj ID. Jutarnji brifing stiže sam u `MOZAK_BRIFING_VREME` (07:00); `/bez_brifinga`, `/brifing`, `/izvestaj` (uprava).
+- **Pitanja:** glasom (Web Speech u pregledaču), sa slike (OCR, macOS), razgovor koji se nadovezuje sa dugmetom „Novi razgovor“, sačuvana pitanja po ulozi, predložena sledeća pitanja iz citiranih izvora (po pravilima, bez modela), prevod odgovora (en, ru, hu, ro, de).
+- **Pregled znanja:** pretraga i komandna paleta (`Ctrl/Cmd+K`), bočni panel sa celim izvorom, poređenje dva dokumenta, vremenska linija teme ili projekta, mapa projekta (zadaci, ljudi, izvori), mreža ljudi i projekata, praćenje teme (javi kad se pojavi nešto novo ili izmenjeno), lista „Novi u firmi“ sastavljena iz izvora uloge.
+- **Rad sa zadacima:** brifing sa karticama koje se prevlače (urađeno ili odloži do sutra, samo za korisnika, CRM se ne menja) i podsetnik `.ics` za zadatak.
+- **Provera teksta:** nalepiš nacrt, svaka rečenica se poredi sa izvorima uloge.
+- **Zahtev upravi:** kad nema odgovora, pitanje se šalje upravi kao praznina u znanju; sistem ne otkriva da li podatka nema ili ga uloga ne vidi.
+- **Uprava:** toplotna mapa pitanja po danu i satu, termometar rokova provere dokumenata.
+- **Interfejs:** tamna/svetla/večernja tema, traka sa izvorima uloge, prečice na tastaturi (`?`), gestovi na telefonu (prevlačenje za tabove, povlačenje za osvežavanje), mod „Vodič kroz demo“ za prikaz klijentu.
 - **Instalacija kod klijenta:** `docs/INSTALACIJA.md`, `scripts/build_image.sh`, `docker-compose.yml`, provera korpusa `scripts/proveri_korpus.py`.
 
 ## Pokretanje

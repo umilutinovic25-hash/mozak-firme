@@ -12,9 +12,9 @@ for (const scheme of ["light", "dark"]) {
   await page.goto("http://127.0.0.1:8010/");
   await page.waitForSelector("#roles button");
   await page.click('#roles button:has-text("Uprava")');
-  for (const tab of ["pitaj", "brifing", "sastanak", "izvori", "izvestaj"]) {
+  for (const tab of ["pitaj", "brifing", "sastanak", "projekti", "izvori", "uvod", "provera", "izvestaj"]) {
     await page.click(`.tabs button[data-tab="${tab}"]`);
-    await page.waitForTimeout(tab === "brifing" || tab === "izvestaj" ? 1500 : 300);
+    await page.waitForTimeout(tab === "brifing" || tab === "izvestaj" || tab === "projekti" || tab === "uvod" ? 1500 : 300);
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
     if (sw > 375) bad++;
     console.log(scheme, tab, "scrollWidth", sw, sw > 375 ? "PREKORAČENJE" : "ok");

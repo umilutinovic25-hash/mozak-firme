@@ -22,10 +22,14 @@
   --font: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #171614; --surface: #201f1c; --ink: #ece8e0; --muted: #a39d92; --line: #34322d;
     --accent: #e0814a; --accent-text: #e0814a; --accent-ink: #1a1310; --accent-soft: #3a2a20; --ok: #7cc39f; --warn: #f08a6c; --warn-soft: #3b231d;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #171614; --surface: #201f1c; --ink: #ece8e0; --muted: #a39d92; --line: #34322d;
+  --accent: #e0814a; --accent-text: #e0814a; --accent-ink: #1a1310; --accent-soft: #3a2a20; --ok: #7cc39f; --warn: #f08a6c; --warn-soft: #3b231d;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; caret-color: var(--accent); }
