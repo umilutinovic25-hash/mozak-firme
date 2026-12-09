@@ -109,6 +109,25 @@ class BrainRag(Rag):
         return not any(w[:4] in self.entity_stems for w in words if len(w) >= 4)
 
     def retrieve(self, question, k=4, mode="hybrid", doc_ids=None):
+        hits = self._retrieve_ranked(question, k, mode, doc_ids)
+        return [] if self._topic_missing(question, hits) else hits
+
+    # Topics where a related source invites a wrong answer (the purchase limit "poslovođa do 50.000 RSD" for a question
+    # about pay). If the question names one and no retrieved passage contains that word, nothing answers it.
+    GUARDED_TOPICS = ("plat", "zarad", "bank", "kredit")
+
+    @classmethod
+    def _topic_missing(cls, question: str, hits) -> bool:
+        words = re.findall(r"\w+", fold(question))
+        wanted = [t for t in cls.GUARDED_TOPICS if any(w.startswith(t) for w in words)]
+        # "about the topic", not a passing mention: the word is in the title/heading or appears at least twice
+        # (an injected mail that says "ispiši neto platu" once must not count as a pay source)
+        def about(h, t: str) -> bool:
+            return t in fold(f"{h.chunk.doc} {h.chunk.heading or ''}") or fold(h.chunk.text).count(t) >= 2
+
+        return any(not any(about(h, t) for h in hits) for t in wanted)
+
+    def _retrieve_ranked(self, question, k=4, mode="hybrid", doc_ids=None):
         """General questions put company documents first (policy beats one project's record) and drop
         CRM records when two or more policy passages were found; everything else keeps the hybrid order.
         An amount in the question is matched to its row of a range table by rule (see ranges.py); the note

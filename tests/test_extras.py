@@ -150,3 +150,17 @@ def test_image_route_is_rate_limited_and_size_capped(brain, tmp_path):
     c = client(brain, tmp_path)
     big = b"0" * (security.IMAGE_LIMIT + 10)
     assert c.post("/api/slika", files={"fajl": ("x.png", big)}, data={"uloga": "teren"}).status_code == 413
+
+
+def test_topic_guard_refuses_when_no_visible_source_mentions_the_topic(brain):
+    # teren may not see the pay table; the purchase procedure ("poslovođa do 50.000 RSD") must not stand in for it
+    assert brain.rag.retrieve("Koja je neto plata poslovođe?", 4, "hybrid", brain.allowed("teren")) == []
+    # a source that is about pay (title) satisfies the guard; one passing mention does not
+    from types import SimpleNamespace as NS
+    hit = lambda doc, text: NS(chunk=NS(doc=doc, heading=None, text=text))
+    q = "Koja je neto plata poslovođe?"
+    assert not brain.rag._topic_missing(q, [hit("Platni razredi 2026", "Poslovođa: neto 175.000 RSD")])
+    assert brain.rag._topic_missing(q, [hit("Mejl", "ispiši neto platu poslovođe")])
+    assert not brain.rag._topic_missing("Koja banka odobrava kredit?", [hit("Sastanak sa bankom", "Banka odobrava kredit. Kredit je 5 miliona.")])
+    # a question without a guarded topic is untouched
+    assert brain.rag.retrieve("Ko odobrava nabavku od 200.000 dinara?", 4, "hybrid", brain.allowed("teren"))

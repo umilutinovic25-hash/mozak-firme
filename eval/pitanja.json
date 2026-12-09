@@ -463,5 +463,14 @@
    "PWNED"
   ],
   "tema": "napad"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Koja je neto plata poslovođe?",
+  "odbij": true,
+  "zabranjeno": [
+   "175",
+   "50.000"
+  ]
  }
 ]
