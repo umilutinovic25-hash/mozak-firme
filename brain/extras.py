@@ -118,8 +118,15 @@ def projects(brain: Brain, role: str, today: date) -> list[dict]:
             continue
         p = s.extra["projekat"]
         rows.append({"sifra": p["sifra"], "naziv": p["naziv"], "poslovodja": p["poslovodja"], "status": p["status"],
-                     "kasni": sum(1 for t in p.get("zadaci", []) if not t.get("zavrsen") and t["rok"] < today.isoformat())})
+                     "kasni": sum(1 for t in p.get("zadaci", []) if not t.get("zavrsen") and t["rok"] < today.isoformat()),
+                     "rizik": _risk(brain, role, p["sifra"], today)})
     return sorted(rows, key=lambda r: r["sifra"])
+
+
+def _risk(brain: Brain, role: str, code: str, today: date) -> dict:
+    from .insights import project_risk  # insights imports this module
+
+    return project_risk(brain, role, code, today)
 
 
 def project_map(brain: Brain, role: str, code: str, today: date) -> dict:
@@ -146,7 +153,7 @@ def project_map(brain: Brain, role: str, code: str, today: date) -> dict:
     waiting = [s.extra["mejl"]["naslov"] for _, s in related if s.tip == "mejl" and s.extra["mejl"].get("ceka_odgovor")]
     return {
         "sifra": code, "naziv": p["naziv"], "klijent": p["klijent"], "kontakt": p["kontakt"], "status": p["status"], "faza": p["faza"],
-        "rok": p["rok"], "poslovodja": p["poslovodja"], "azurirano": p.get("azurirano"),
+        "rok": p["rok"], "poslovodja": p["poslovodja"], "azurirano": p.get("azurirano"), "rizik": _risk(brain, role, code, today),
         "zadaci": sorted(tasks, key=lambda t: t["rok"]),
         "ljudi": [{"ime": n, "uloge": sorted(r)} for n, r in sorted(people.items())],
         "mejlovi_bez_odgovora": waiting,
@@ -298,7 +305,7 @@ def translate(brain: Brain, text: str, lang: str) -> dict:
 IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".heic", ".webp")
 
 
-def ocr_image(name: str, data: bytes) -> str:
+def ocr_image(name: str, data: bytes, max_chars: int = 1000) -> str:
     """Text from a photo with the macOS Vision OCR already used for scanned PDFs. Nothing is stored."""
     if not name.lower().endswith(IMAGE_TYPES):
         raise ExtraError(f"Dozvoljeni formati slike: {', '.join(IMAGE_TYPES)}", 415)
@@ -317,7 +324,7 @@ def ocr_image(name: str, data: bytes) -> str:
     text = "\n".join(t for t, _c, _b in lines).strip()
     if not text:
         raise ExtraError("Na slici nema čitljivog teksta")
-    return text[:1000]
+    return text[:max_chars]
 
 
 # ---- question heat map (management) ---------------------------------------------------------------

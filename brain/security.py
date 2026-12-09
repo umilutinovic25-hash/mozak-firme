@@ -29,7 +29,8 @@ CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
     "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'"
 )
-MODEL_PATHS = ("/api/pitaj", "/api/nacrt", "/api/sastanak", "/api/brifing", "/api/prevedi", "/api/proveri-tekst", "/api/slika")
+MODEL_PATHS = ("/api/pitaj", "/api/nacrt", "/api/sastanak", "/api/brifing", "/api/prevedi", "/api/proveri-tekst", "/api/slika",
+               "/api/pojednostavi", "/api/skeniraj", "/api/praznine/nacrt")
 
 
 def parse_tokens(spec: str | None) -> dict[str, str]:
@@ -82,7 +83,12 @@ ACTIONS = {
     "/api/trazi": "trazi", "/api/uporedi": "uporedi", "/api/vremenska-linija": "vremenska_linija", "/api/projekti": "projekti",
     "/api/graf": "graf", "/api/uvod": "uvod", "/api/toplotna": "toplotna_mapa", "/api/proveri-tekst": "proveri_tekst",
     "/api/prevedi": "prevedi", "/api/zahtev-pristupa": "zahtev_pristupa", "/api/slika": "slika_u_tekst",
+    "/api/pojednostavi": "pojednostavi", "/api/sazeci": "sazeci", "/api/kontradikcije": "kontradikcije", "/api/recnik": "recnik",
+    "/api/mejl": "uvoz_mejla", "/api/skeniraj": "skeniraj", "/api/praznine/nacrt": "nacrt_praznine", "/api/razgovor": "podeli_razgovor",
+    "/api/plan": "nedeljni_plan", "/api/odluke": "odluke",
 }
+PREFIX_ACTIONS = (("/api/procitao/", "potvrda_citanja"), ("/api/procitano/", "ko_je_procitao"), ("/api/verzije/", "verzije"),
+                  ("/api/razgovor/", "otvori_razgovor"))
 REASONS = {401: "bez_tokena", 403: "zabranjeno", 404: "ne_postoji", 415: "pogresan_format", 421: "nepoznat_host",
            422: "neispravan_zahtev", 400: "neispravan_zahtev", 409: "vec_postoji", 413: "prevelik", 429: "previse_zahteva", 503: "zauzeto"}
 
@@ -155,6 +161,7 @@ def audit_csv(rows: list[dict]) -> str:
 
 
 IMAGE_LIMIT = 6 * 1024 * 1024  # photo for OCR: smaller than a document
+SCAN_LIMIT = 40 * 1024 * 1024  # up to 12 phone photos in one scan
 UPLOAD_LIMIT = 11 * 1024 * 1024  # a bit above the 10 MB document cap: refused on Content-Length before the body is read
 ACCESS_LOG = logging.getLogger("mozak.access")
 
@@ -268,7 +275,7 @@ class Guard(BaseHTTPMiddleware):
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         self.metrics.observe(response.status_code, time.monotonic() - t0)
         if path.startswith("/api/"):
-            action = ("eval_" if request.state.is_eval else "") + (ACTIONS.get(path) or ("ocena" if path.startswith("/api/ocena/") else "izmena_izvora" if path.startswith("/api/izvor/") else "tekst_izvora" if path.startswith("/api/tekst/") else "projekat" if path.startswith("/api/projekat/") else "nepoznato"))
+            action = ("eval_" if request.state.is_eval else "") + (ACTIONS.get(path) or next((a for pre, a in PREFIX_ACTIONS if path.startswith(pre)), None) or ("ocena" if path.startswith("/api/ocena/") else "izmena_izvora" if path.startswith("/api/izvor/") else "tekst_izvora" if path.startswith("/api/tekst/") else "projekat" if path.startswith("/api/projekat/") else "nepoznato"))
             role = getattr(request.state, "token_role", None) or request.query_params.get("uloga") or getattr(request.state, "body_role", None)
             self.audit.write(action=action, role=role, status=response.status_code, request_id=rid)
             # same closed field set as the audit file: never the question, body, token or any client text
@@ -285,7 +292,7 @@ class Guard(BaseHTTPMiddleware):
         if origin and origin.split("://", 1)[-1] not in self.hosts:
             return self._deny(request, 403, "Zahtev sa drugog sajta nije dozvoljen")
         if request.method == "POST" and request.url.path.startswith("/api/") and request.url.path != "/api/osvezi":
-            expected = "multipart/form-data" if request.url.path in ("/api/dokument", "/api/slika") else "application/json"
+            expected = "multipart/form-data" if request.url.path in ("/api/dokument", "/api/slika", "/api/mejl", "/api/skeniraj") else "application/json"
             if request.headers.get("content-type", "").split(";")[0].strip() != expected:
                 return self._deny(request, 415, f"Telo zahteva mora biti {expected}")
         presented = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip() or None
@@ -294,7 +301,7 @@ class Guard(BaseHTTPMiddleware):
             if role is None:
                 return self._deny(request, 401, "Potreban je token")
             request.state.token_role = role
-        limit = {"/api/dokument": UPLOAD_LIMIT, "/api/slika": IMAGE_LIMIT}.get(request.url.path)
+        limit = {"/api/dokument": UPLOAD_LIMIT, "/api/slika": IMAGE_LIMIT, "/api/mejl": UPLOAD_LIMIT, "/api/skeniraj": SCAN_LIMIT}.get(request.url.path)
         if limit and request.headers.get("content-length", "0").isdigit() and int(request.headers["content-length"]) > limit:
             return self._deny(request, 413, "Fajl je prevelik")
         if self.rate and request.url.path in MODEL_PATHS and not request.state.is_eval \

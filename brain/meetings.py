@@ -152,13 +152,13 @@ def write_faq(corpus_dir: str, title: str, text: str, pristup: list[str], owner:
 
 
 def write_document(corpus_dir: str, title: str, pages: list[str], pristup: list[str], owner: str, review: str,
-                   original: tuple[str, bytes] | None, today: date, public: bool = False) -> str:
+                   original: tuple[str, bytes] | None, today: date, public: bool = False, filename: str | None = None) -> str:
     """An uploaded file becomes a normal corpus document (extracted text + front matter); the original
     file is kept next to it in originali/."""
     roles = [r for r in pristup if r in src.ROLES] or ["uprava"]
     folder = os.path.join(corpus_dir, "dokumenti")
     os.makedirs(folder, exist_ok=True)
-    base = _slug(title)
+    base = os.path.splitext(os.path.basename(filename))[0] if filename else _slug(title)  # a new version keeps its file name
     path, n = os.path.join(folder, base + ".md"), 2
     while os.path.exists(path):
         path, n = os.path.join(folder, f"{base}-{n}.md"), n + 1

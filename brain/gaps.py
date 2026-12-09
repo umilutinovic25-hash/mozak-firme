@@ -32,7 +32,8 @@ class QuestionLog:
             f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
         os.replace(tmp, self.path)
 
-    def record(self, question: str, role: str, answered: bool, sources: list[str], when: str | None = None) -> str:
+    def record(self, question: str, role: str, answered: bool, sources: list[str], when: str | None = None,
+               stamps: dict[str, str] | None = None) -> str:
         row = {
             "id": uuid.uuid4().hex[:12],
             "vreme": when or datetime.now().isoformat(timespec="seconds"),
@@ -44,6 +45,8 @@ class QuestionLog:
             "komentar": None,
             "zatvoreno": False,
         }
+        if stamps:  # content fingerprint of each cited source, for "what changed since you last asked"
+            row["otisci"] = stamps
         with self._lock, open(self.path, "a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         return row["id"]

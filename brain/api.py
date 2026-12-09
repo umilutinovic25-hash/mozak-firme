@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 import httpx
@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import briefing, core, drafts, extras, gaps, meetings, report
+from . import briefing, core, drafts, extras, gaps, insights, meetings, report
 from . import security
 from . import sources as src
 from .core import Brain, BrainRag, OllamaJson
@@ -43,6 +43,7 @@ class Pitanje(BaseModel):
     pitanje: str = Field(min_length=1, max_length=1000)
     uloga: str
     istorija: list[Turn] = []
+    izvor: str | None = Field(default=None, max_length=40)  # ask only this document
 
 
 class Sastanak(BaseModel):
@@ -68,6 +69,26 @@ class Tekst(BaseModel):
     tekst: str = Field(min_length=1, max_length=6000)
     uloga: str | None = None
     jezik: str | None = None
+
+
+class Potvrda(BaseModel):
+    ime: str = Field(min_length=3, max_length=80)
+    uloga: str | None = None
+
+
+class Poruka(BaseModel):
+    q: str = Field(max_length=1000)
+    a: str = Field(max_length=6000)
+    izvori: list[str] = []
+
+
+class Razgovor(BaseModel):
+    uloga: str | None = None
+    poruke: list[Poruka] = Field(min_length=1, max_length=20)
+
+
+class NacrtPraznine(BaseModel):
+    pitanje: str = Field(min_length=3, max_length=300)
 
 
 class ZahtevPristupa(BaseModel):
@@ -128,6 +149,9 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     app.add_middleware(security.Guard, hosts=hosts, tokens=tokens, admission=admission, audit=audit, eval_key=key,
                        rate=rate, metrics=metrics)
     app.state.brain, app.state.admission = brain, admission
+    reads = insights.ReadLog(os.path.join(DATA if audit_path is None else os.path.dirname(audit_path) or ".", "procitano.jsonl"))
+    convos = insights.ConvoStore(os.path.join(DATA if audit_path is None else os.path.dirname(audit_path) or ".", "razgovori"))
+    brand = insights.load_brand(os.getenv("MOZAK_BREND", os.path.join(ROOT, "config", "brend.json")), os.path.join(ROOT, "web"))
 
     def role_or_400(request: Request, uloga: str | None) -> str:
         bound = getattr(request.state, "token_role", None)
@@ -159,7 +183,7 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     @app.get("/api/info")
     def info(request: Request):
         bound = getattr(request.state, "token_role", None)
-        return {"firma": "Kovač Gradnja d.o.o.", "danas": today().isoformat(), "uloge": src.ROLE_LABELS,
+        return {"firma": brand["firma"], "brend": brand, "danas": today().isoformat(), "uloge": src.ROLE_LABELS,
                 "demo": not tokens, "uloga_tokena": bound, **brain.stats()}
 
     @app.get("/api/izvori")
@@ -170,14 +194,23 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     def pitaj(request: Request, p: Pitanje):
         role = role_or_400(request, p.uloga)
         is_eval = request.state.is_eval
+        earlier = None if is_eval else insights.asked_before(brain, log.rows(), p.pitanje, role, datetime.now())
 
         def sse():
+            text = []
             try:
-                for kind, payload in brain.ask(p.pitanje, role, [t.model_dump() for t in p.istorija], today=today()):
+                for kind, payload in brain.ask(p.pitanje, role, [t.model_dump() for t in p.istorija], today=today(), only=p.izvor):
+                    if kind == "token":
+                        text.append(payload)
                     if kind == "done":
                         payload["predlozi"] = extras.followups(payload["sources"], payload["answered"])
+                        payload["pouzdanost"] = insights.confidence("".join(text), payload, today())
+                        payload["ranije"] = earlier
+                        payload["samo_izvor"] = p.izvor
                     if kind == "done" and not is_eval:  # eval traffic must not pose as employee questions
-                        payload["pitanje_id"] = log.record(p.pitanje, role, payload["answered"], [s["doc"] for s in payload["sources"]])
+                        stamps = {s["doc"]: extras._stamp(brain.meta[s["doc_id"]]) for s in payload["sources"] if s["doc_id"] in brain.meta}
+                        payload["pitanje_id"] = log.record(p.pitanje, role, payload["answered"], [s["doc"] for s in payload["sources"]],
+                                                           stamps=stamps)
                     yield f"event: {kind}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
             except Exception:  # model/embedding outage reaches the UI instead of a dead stream; details stay in the log
                 logging.getLogger("mozak").exception("pitanje nije obrađeno (zahtev %s)", request.state.request_id)
@@ -254,6 +287,29 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
                                      headers={"Content-Disposition": 'attachment; filename="dnevnik-pristupa.csv"'})
         return rows
 
+    def store_document(role: str, title: str, pages: list[str], roles: list[str], owner: str, review: str,
+                       original: tuple[str, bytes] | None, public: bool) -> tuple[str, str, bool]:
+        """Same title = new version: the old file goes to arhiva/ (keeping its own access), the new one takes its
+        file name. If writing the new one fails, the old one is moved back."""
+        import shutil
+
+        same = insights.find_same_title(brain, title)
+        if same and role not in same[1].pristup:
+            same = None  # cannot replace a document the role cannot see: it becomes a separate one
+        archived = insights.archive_current(brain, same[1], datetime.now()) if same else None
+        try:
+            path = meetings.write_document(brain.corpus_dir, title, pages, roles, owner, review, original, today(), public,
+                                           same[1].extra["fajl"] if archived else None)
+        except Exception:
+            if archived:
+                shutil.move(archived, os.path.join(brain.corpus_dir, "dokumenti", same[1].extra["fajl"]))
+            raise
+        if not archived:
+            return brain.add(src.load_markdown(path, "dokument")), path, False
+        brain.load()  # the old version leaves the index; the new one takes its name
+        doc_id = next((i for i, x in brain.meta.items() if x.tip == "dokument" and x.extra.get("fajl") == os.path.basename(path)), None)
+        return doc_id or brain.add(src.load_markdown(path, "dokument")), path, True
+
     @app.post("/api/dokument")
     async def dokument(request: Request, fajl: UploadFile = File(...), naslov: str = Form(..., min_length=3, max_length=120),
                        pristup: str = Form("uprava,kancelarija,teren"), vlasnik: str = Form(..., min_length=2, max_length=80),
@@ -277,9 +333,9 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         roles = [r.strip() for r in pristup.split(",")]
         if role == "kancelarija":
             roles = [r for r in roles if r != "uprava"] + ["uprava"]  # office cannot hide a document from management
-        path = meetings.write_document(brain.corpus_dir, naslov, pages, roles, vlasnik, proveriti_do, (name, data), today(), spolja)
-        doc_id = brain.add(src.load_markdown(path, "dokument"))
-        return {"doc_id": doc_id, "fajl": os.path.basename(path), "strana": len(pages), "ocr_strana": ocr_pages}
+        doc_id, path, archived = store_document(role, naslov, pages, roles, vlasnik, proveriti_do, (name, data), spolja)
+        return {"doc_id": doc_id, "fajl": os.path.basename(path), "strana": len(pages), "ocr_strana": ocr_pages,
+                "nova_verzija": archived}
 
     @app.post("/api/crm/zadatak")
     def crm_zadatak(request: Request, z: CrmZadatak):
@@ -375,6 +431,105 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     @app.post("/api/prevedi")
     def prevedi(t: Tekst):
         return extra(extras.translate, brain, t.tekst, t.jezik or "")
+
+    # ---- round 2 helpers (insights.py) ----
+    @app.post("/api/pojednostavi")
+    def pojednostavi(t: Tekst):
+        return extra(insights.simplify, brain, t.tekst)
+
+    @app.get("/api/sazeci")
+    def sazeci(request: Request, uloga: str | None = None):
+        return insights.summaries(brain, role_or_400(request, uloga))
+
+    @app.post("/api/procitao/{doc_id}")
+    def procitao(request: Request, doc_id: str, p: Potvrda):
+        return extra(reads.confirm, brain, role_or_400(request, p.uloga), doc_id, p.ime)
+
+    @app.get("/api/procitano/{doc_id}")
+    def procitano(request: Request, doc_id: str, uloga: str | None = None):
+        management_only(request, uloga)
+        return extra(reads.status, brain, doc_id)
+
+    @app.get("/api/verzije/{doc_id}")
+    def verzije(request: Request, doc_id: str, uloga: str | None = None):
+        return extra(insights.versions, brain, role_or_400(request, uloga), doc_id)
+
+    @app.get("/api/verzije/{doc_id}/uporedi")
+    def verzije_uporedi(request: Request, doc_id: str, v: str = Query(max_length=40), uloga: str | None = None):
+        return extra(insights.compare_version, brain, role_or_400(request, uloga), doc_id, v)
+
+    @app.get("/api/kontradikcije")
+    def kontradikcije(request: Request, uloga: str | None = None):
+        management_only(request, uloga)
+        return insights.contradictions(brain, "uprava")
+
+    @app.get("/api/recnik")
+    def recnik(request: Request, uloga: str | None = None):
+        return insights.glossary(brain, role_or_400(request, uloga))
+
+    @app.post("/api/mejl")
+    async def uvoz_mejla(request: Request, fajl: UploadFile = File(...), pristup: str = Form("uprava,kancelarija"),
+                         projekat: str | None = Form(None, pattern=r"^P-\d{3}$"), uloga: str | None = Form(None)):
+        role = role_or_400(request, uloga)
+        if role not in ("uprava", "kancelarija"):
+            raise HTTPException(403, "Mejlove uvoze uprava i kancelarija")
+        if not (fajl.filename or "").lower().endswith(".eml"):
+            raise HTTPException(415, "Dozvoljen format: .eml (u pošti: Prosledi kao prilog ili Sačuvaj kao)")
+        data = await fajl.read(UPLOAD_MAX + 1)
+        if len(data) > UPLOAD_MAX:
+            raise HTTPException(413, f"Fajl je veći od {UPLOAD_MAX // 1024 // 1024} MB")
+        roles = [r.strip() for r in pristup.split(",")]
+        row = extra(insights.import_mail, brain, data, roles, projekat)
+        brain.load()
+        return {k: row[k] for k in ("id", "naslov", "od", "datum", "projekat", "pristup")}
+
+    @app.post("/api/skeniraj")
+    async def skeniraj(request: Request, slike: list[UploadFile] = File(...), naslov: str = Form(..., min_length=3, max_length=120),
+                       pristup: str = Form("uprava,kancelarija,teren"), vlasnik: str = Form(..., min_length=2, max_length=80),
+                       proveriti_do: str = Form(..., pattern=r"^\d{4}-\d{2}-\d{2}$"), uloga: str | None = Form(None)):
+        role = role_or_400(request, uloga)
+        if role not in ("uprava", "kancelarija"):
+            raise HTTPException(403, "Dokumente dodaju uprava i kancelarija")
+        if not 1 <= len(slike) <= 12:
+            raise HTTPException(422, "Skeniraj od 1 do 12 strana")
+        blobs, pages = [], []
+        for f in slike:
+            data = await f.read(security.IMAGE_LIMIT + 1)
+            if len(data) > security.IMAGE_LIMIT:
+                raise HTTPException(413, f"Slika je veća od {security.IMAGE_LIMIT // 1024 // 1024} MB")
+            try:
+                pages.append(await run_in_threadpool(extras.ocr_image, f.filename or "strana.jpg", data, 20000))
+            except extras.ExtraError as e:
+                raise HTTPException(e.status, f"{f.filename}: {e}")
+            blobs.append(data)
+        pdf = await run_in_threadpool(insights.images_to_pdf, blobs)
+        roles = [r.strip() for r in pristup.split(",")]
+        if role == "kancelarija":
+            roles = [r for r in roles if r != "uprava"] + ["uprava"]
+        doc_id, path, archived = store_document(role, naslov, pages, roles, vlasnik, proveriti_do, ("sken.pdf", pdf) if pdf else None, False)
+        return {"doc_id": doc_id, "fajl": os.path.basename(path), "strana": len(pages), "pdf": bool(pdf), "nova_verzija": archived}
+
+    @app.post("/api/praznine/nacrt")
+    def praznina_nacrt(request: Request, n: NacrtPraznine, uloga: str | None = None):
+        management_only(request, uloga)
+        return extra(insights.draft_for_gap, brain, n.pitanje)
+
+    @app.post("/api/razgovor")
+    def podeli_razgovor(request: Request, r: Razgovor):
+        role = role_or_400(request, r.uloga)
+        return {"id": convos.save(role, [m.model_dump() for m in r.poruke])}
+
+    @app.get("/api/razgovor/{cid}")
+    def otvori_razgovor(request: Request, cid: str, uloga: str | None = None):
+        return extra(convos.load, cid, role_or_400(request, uloga))
+
+    @app.get("/api/plan")
+    def plan(request: Request, uloga: str | None = None, osoba: str | None = Query(None, max_length=80)):
+        return insights.weekly_plan(brain, role_or_400(request, uloga), today(), osoba or None)
+
+    @app.get("/api/odluke")
+    def odluke(request: Request, uloga: str | None = None):
+        return insights.decisions(brain, role_or_400(request, uloga))
 
     @app.post("/api/zahtev-pristupa")
     def zahtev_pristupa(request: Request, z: ZahtevPristupa):

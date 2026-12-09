@@ -1,0 +1,15 @@
+{
+  "termini": [
+    {"termin": "BZR", "znacenje": "Bezbednost i zdravlje na radu: pravila i obuka za rad bez povreda"},
+    {"termin": "situacija", "znacenje": "Privremena situacija: obračun izvedenih radova za mesec, osnov za naplatu od investitora"},
+    {"termin": "situaciju", "znacenje": "Privremena situacija: obračun izvedenih radova za mesec, osnov za naplatu od investitora"},
+    {"termin": "poslovođa", "znacenje": "Rukovodi radovima na gradilištu i ekipom, odobrava manje nabavke"},
+    {"termin": "ugovorna kazna", "znacenje": "Penal koji firma plaća investitoru za svaki dan kašnjenja preko ugovorenog roka"},
+    {"termin": "avans", "znacenje": "Deo cene koji investitor plaća unapred, pre početka radova"},
+    {"termin": "garancija", "znacenje": "Obaveza firme da besplatno otkloni nedostatke u ugovorenom roku posle predaje"},
+    {"termin": "skela", "znacenje": "Privremena konstrukcija za rad na visini; montažu i pregled vodi poslovođa"},
+    {"termin": "nadzor", "znacenje": "Stručni nadzor: inženjer investitora koji proverava da li se gradi po projektu"},
+    {"termin": "PDV", "znacenje": "Porez na dodatu vrednost (20%), dodaje se na cene bez PDV-a"},
+    {"termin": "RSD", "znacenje": "Srpski dinar"}
+  ]
+}

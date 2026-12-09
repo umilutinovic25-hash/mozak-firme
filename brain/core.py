@@ -250,8 +250,11 @@ class Brain:
         return sorted(rows, key=lambda r: (r["tip"], r["datum"] or "", r["naziv"]))
 
     # ---- questions ----------------------------------------------------
-    def ask(self, question: str, role: str, history: list[dict] | None = None, k: int = 4, today: date | None = None) -> Iterator[tuple[str, object]]:
+    def ask(self, question: str, role: str, history: list[dict] | None = None, k: int = 4, today: date | None = None,
+            only: str | None = None) -> Iterator[tuple[str, object]]:
         ids = self.allowed(role)
+        if only is not None:  # "ask this document": the search sees one source, and only if the role may see it
+            ids = ids & {only}
         text = []
         for kind, payload in self.rag.answer(question, k, history, "hybrid", ids or {"__none__"}):
             if kind == "token":
