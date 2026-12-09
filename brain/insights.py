@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import math
 import os
 import re
@@ -446,9 +447,12 @@ class ConvoStore:
             for fn in sorted(os.listdir(folder)):
                 cid = fn[:-5]
                 if fn.endswith(".json") and CONVO_ID.fullmatch(cid) and cid not in have:
-                    with open(os.path.join(folder, fn), encoding="utf-8") as f:
-                        self._t.append({"id": cid, **json.load(f)})
-            os.replace(folder, folder + ".uvezeno")
+                    try:
+                        with open(os.path.join(folder, fn), encoding="utf-8") as f:
+                            self._t.append({"id": cid, **json.load(f)})
+                    except (OSError, ValueError, TypeError):  # one broken file must not stop startup
+                        logging.getLogger("mozak").warning("uvoz razgovora %s preskočen", fn)
+            os.replace(folder, db.free_name(folder + ".uvezeno"))
 
     def save(self, role: str, turns: list[dict]) -> str:
         cid = secrets.token_urlsafe(9)  # 12 url-safe chars, unguessable

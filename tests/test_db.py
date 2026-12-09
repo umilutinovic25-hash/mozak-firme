@@ -64,3 +64,21 @@ def test_all_runtime_stores_share_one_database(tmp_path):
     assert insights.ConvoStore(str(tmp_path / "razgovori")).load(cid, "teren")["poruke"][0]["q"] == "a"
     assert os.path.exists(tmp_path / "mozak.db")
     assert not any(n.endswith(".jsonl") for n in os.listdir(tmp_path))
+
+
+def test_legacy_import_survives_bad_lines_and_existing_target(tmp_path):
+    from brain import insights
+    from brain.db import JsonTable
+    p = tmp_path / "pitanja.jsonl"
+    p.write_text('{"id": "a", "q": 1}\nnije json\n{"id": "b", "q": 2}\n', encoding="utf-8")
+    (tmp_path / "pitanja.jsonl.uvezeno").write_text("staro", encoding="utf-8")
+    t = JsonTable(str(p))
+    assert sorted(r["id"] for r in t.rows()) == ["a", "b"] and not p.exists()
+    folder = tmp_path / "razgovori"
+    folder.mkdir()
+    (folder / ("c" * 12 + ".json")).write_text("{pokvareno", encoding="utf-8")
+    (folder / ("d" * 12 + ".json")).write_text('{"poruke": []}', encoding="utf-8")
+    (tmp_path / "razgovori.uvezeno").mkdir()
+    (tmp_path / "razgovori.uvezeno" / "x.json").write_text("{}", encoding="utf-8")
+    store = insights.ConvoStore(str(folder))  # must not crash startup
+    assert [r["id"] for r in store._t.rows()] == ["d" * 12] and not folder.exists()

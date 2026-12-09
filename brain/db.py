@@ -11,6 +11,7 @@ Backup: scripts/backup.sh (SQLite online backup, safe while the app runs).
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -66,10 +67,10 @@ class JsonTable:
                 conn.execute("ROLLBACK")
                 return
             with open(path, encoding="utf-8") as f:
-                rows = [json.loads(x) for x in f if x.strip()]
+                rows = _parse_lines(f, path)
             conn.executemany(f"INSERT INTO {self.table}(id, data) VALUES (?, ?)",
                              [(r.get("id"), json.dumps(r, ensure_ascii=False)) for r in rows])
-            os.replace(path, path + ".uvezeno")
+            os.replace(path, free_name(path + ".uvezeno"))
             conn.execute("COMMIT")
         except BaseException:
             conn.execute("ROLLBACK")
@@ -105,6 +106,31 @@ class JsonTable:
         except BaseException:
             conn.execute("ROLLBACK")
             raise
+
+
+def _parse_lines(lines, path: str) -> list[dict]:
+    """JSON lines; a broken line is logged and skipped so one bad row never stops the app from starting."""
+    rows = []
+    for n, x in enumerate(lines, 1):
+        if not x.strip():
+            continue
+        try:
+            r = json.loads(x)
+        except ValueError:
+            logging.getLogger("mozak").warning("uvoz %s: red %d nije JSON, preskočen", path, n)
+            continue
+        if isinstance(r, dict):
+            rows.append(r)
+    return rows
+
+
+def free_name(target: str) -> str:
+    """target, or target.2, target.3 ... if an earlier import already used the name."""
+    n, name = 1, target
+    while os.path.exists(name):
+        n += 1
+        name = f"{target}.{n}"
+    return name
 
 
 def backup(db: str, dest: str) -> None:
