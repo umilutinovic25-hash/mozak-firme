@@ -561,7 +561,8 @@ def test_access_log_records_allowed_and_refused_with_closed_fields(brain, tmp_pa
     assert ("pitanje", "teren", "ok", None) in by
     assert ("praznine", "teren", "odbijeno", "zabranjeno") in by
     assert ("pitanje", None, "odbijeno", "pogresan_format") in by
-    assert all(set(r) == {"vreme", "zahtev", "akcija", "uloga", "ishod", "razlog", "status"} for r in rows)
+    assert all(set(r) == {"vreme", "zahtev", "akcija", "uloga", "korisnik", "ishod", "razlog", "status"} for r in rows)
+    assert all(r["korisnik"] is None for r in rows)  # demo mode has no personal tokens, client text never fills it
     assert "TAJNA-RECENICA" not in str(rows)
     c.get("/api/izvori", params={"uloga": "gost\n{\"akcija\":\"lazno\"}"})
     assert all(r["uloga"] in (None, "teren", "kancelarija", "uprava") for r in c.get("/api/pristup", params={"uloga": "uprava"}).json())

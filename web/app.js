@@ -60,6 +60,7 @@ async function init() {
   totalSources = info.izvori;
   window.TODAY = info.danas;
   if (info.uloga_tokena) role = info.uloga_tokena;
+  window.KORISNIK = info.korisnik || null;  // personal token: the name comes from the sign-in, not a text field
   $("#firma").textContent = info.firma;
   // Serbian plural: 1 / 2-4 / 5+ (11-14 take the last form)
   const KIND = { dokument: ["dokument", "dokumenta", "dokumenata"], mejl: ["mejl", "mejla", "mejlova"], kalendar: ["događaj", "događaja", "događaja"], crm: ["projekat", "projekta", "projekata"], sastanak: ["zapisnik", "zapisnika", "zapisnika"] };
@@ -559,7 +560,7 @@ async function loadAudit() {
         <button type="button" class="ghost small" id="audit-csv">Preuzmi CSV</button>
       </div>
       <div class="table-wrap"><table class="audit"><thead><tr><th>Vreme</th><th>Uloga</th><th>Akcija</th><th>Ishod</th></tr></thead><tbody>
-      ${shown.map((x) => `<tr class="${x.ishod}"><td>${esc(x.vreme.slice(8, 10) + "." + x.vreme.slice(5, 7) + ". " + x.vreme.slice(11, 16))}</td><td>${esc(x.uloga || "—")}</td><td>${esc(x.akcija)}</td><td>${esc(x.ishod === "ok" ? "dozvoljeno" : "odbijeno: " + x.razlog)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nema zapisa za ove filtere.</td></tr>`}
+      ${shown.map((x) => `<tr class="${x.ishod}"><td>${esc(x.vreme.slice(8, 10) + "." + x.vreme.slice(5, 7) + ". " + x.vreme.slice(11, 16))}</td><td>${esc(x.uloga || "—")}${x.korisnik ? ` <span class="muted">${esc(x.korisnik)}</span>` : ""}</td><td>${esc(x.akcija)}</td><td>${esc(x.ishod === "ok" ? "dozvoljeno" : "odbijeno: " + x.razlog)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nema zapisa za ove filtere.</td></tr>`}
       </tbody></table></div>
       ${hiddenEval ? `<p class="muted small-print">Sakriveno ${hiddenEval} uspešnih testnih (eval) poziva za čitanje. Odbijeni pozivi i svaka izmena se uvek prikazuju.</p>` : ""}`;
     const bind = (id, key) => { $(id).onchange = (e) => { AUDIT_FILTERS[key] = e.target.value; loadAudit(); }; };

@@ -2,7 +2,8 @@
 
 - Host allow-list (DNS rebinding: a hostile page that rebinds its name to 127.0.0.1 is refused).
 - Foreign Origin and non-JSON bodies are refused before any handler runs (CORS blocks reading, not executing).
-- Optional tokens: MOZAK_TOKENI="token:uloga,..." binds the role to the token; the client can no longer choose it.
+- Optional tokens: MOZAK_TOKENI="token:uloga[:Ime Prezime],..." (or MOZAK_TOKENI_FAJL, re-read on change) binds the
+  role, and with a personal token the person, to the token; the client can no longer choose either.
   Without tokens the app runs in demo mode (role switcher) and says so in /api/info.
 - A cap on concurrent model calls; the surplus gets 503 + Retry-After with zero model calls.
 - Security headers with an enforcing CSP on every response.
@@ -33,26 +34,77 @@ MODEL_PATHS = ("/api/pitaj", "/api/nacrt", "/api/sastanak", "/api/brifing", "/ap
                "/api/pojednostavi", "/api/skeniraj", "/api/praznine/nacrt")
 
 
-def parse_tokens(spec: str | None) -> dict[str, str]:
-    out = {}
+class Tokens(dict):
+    """token -> role, plus token -> person (`names`). Optionally backed by a file that is re-read when it changes,
+    so a token is added or revoked without a restart. A broken file keeps the previous tokens (logged)."""
+
+    def __init__(self, roles=None, names=None, path: str | None = None, extra: "Tokens | None" = None):
+        super().__init__(roles or {})
+        self.names: dict[str, str] = dict(names or {})
+        self.path, self._mtime, self._extra, self._lock = path, None, extra, threading.Lock()
+
+    @classmethod
+    def from_file(cls, path: str, extra: "Tokens | None" = None) -> "Tokens":
+        t = cls(path=path, extra=extra)
+        t.refresh(strict=True)
+        return t
+
+    def refresh(self, strict: bool = False) -> None:
+        if not self.path:
+            return
+        try:
+            mtime = os.stat(self.path).st_mtime
+            if mtime == self._mtime:
+                return
+            lines = [x.split("#", 1)[0].strip() for x in open(self.path, encoding="utf-8")]
+            fresh = parse_tokens(",".join(x for x in lines if x))
+        except (OSError, ValueError) as e:
+            if strict:
+                raise ValueError(f"MOZAK_TOKENI_FAJL: {e}") from e
+            logging.getLogger("mozak").error("tokeni nisu ponovo učitani, važe prethodni: %s", e)
+            return
+        with self._lock:
+            base = self._extra or Tokens()
+            self.clear()
+            self.update({**base, **fresh})
+            self.names = {**base.names, **fresh.names}
+            self._mtime = mtime
+
+
+def parse_tokens(spec: str | None) -> Tokens:
+    """"token:uloga" or "token:uloga:Ime Prezime", comma separated."""
+    roles, names = {}, {}
     for part in (spec or "").split(","):
-        if ":" in part:
-            tok, role = (x.strip() for x in part.rsplit(":", 1))
-            if len(tok) < 16:
-                raise ValueError("Token mora imati bar 16 znakova")
-            if role not in src.ROLES:
-                raise ValueError(f"Nepoznata uloga u MOZAK_TOKENI: {role}")
-            out[tok] = role
-    return out
+        if ":" not in part:
+            continue
+        bits = [x.strip() for x in part.split(":")]
+        if len(bits) >= 3 and bits[-2] in src.ROLES:  # token:uloga:ime
+            tok, role, name = ":".join(bits[:-2]), bits[-2], " ".join(bits[-1].split())
+            if len(name) < 3:
+                raise ValueError("Ime uz token mora imati bar 3 znaka")
+            names[tok] = name
+        else:
+            tok, role = ":".join(bits[:-1]), bits[-1]
+        if len(tok) < 16:
+            raise ValueError("Token mora imati bar 16 znakova")
+        if role not in src.ROLES:
+            raise ValueError(f"Nepoznata uloga u MOZAK_TOKENI: {role}")
+        roles[tok] = role
+    return Tokens(roles, names)
+
+
+def who_for_token(tokens: dict[str, str], presented: str | None) -> tuple[str | None, str | None]:
+    """(role, person) for a presented token; person is None for a shared role token."""
+    if not presented:
+        return None, None
+    for tok, role in list(tokens.items()):
+        if hmac.compare_digest(tok.encode(), presented.encode()):
+            return role, getattr(tokens, "names", {}).get(tok)
+    return None, None
 
 
 def role_for_token(tokens: dict[str, str], presented: str | None) -> str | None:
-    if not presented:
-        return None
-    for tok, role in tokens.items():
-        if hmac.compare_digest(tok.encode(), presented.encode()):
-            return role
-    return None
+    return who_for_token(tokens, presented)[0]
 
 
 class Admission:
@@ -102,7 +154,7 @@ class AuditLog:
         if path:
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
 
-    def write(self, *, action: str, role: str | None, status: int, request_id: str) -> None:
+    def write(self, *, action: str, role: str | None, status: int, request_id: str, user: str | None = None) -> None:
         if not self.path:
             return
         row = {
@@ -110,6 +162,7 @@ class AuditLog:
             "zahtev": request_id,
             "akcija": action,
             "uloga": role if role in src.ROLES else None,
+            "korisnik": user,  # from a personal token only, never from client text
             "ishod": "ok" if status < 400 else "odbijeno",
             "razlog": None if status < 400 else REASONS.get(status, "greska"),
             "status": status,
@@ -139,7 +192,7 @@ class AuditLog:
         return out
 
 
-CSV_COLUMNS = ("vreme", "zahtev", "akcija", "uloga", "ishod", "razlog", "status")
+CSV_COLUMNS = ("vreme", "zahtev", "akcija", "uloga", "korisnik", "ishod", "razlog", "status")
 
 
 def csv_safe(value) -> str:
@@ -277,7 +330,8 @@ class Guard(BaseHTTPMiddleware):
         if path.startswith("/api/"):
             action = ("eval_" if request.state.is_eval else "") + (ACTIONS.get(path) or next((a for pre, a in PREFIX_ACTIONS if path.startswith(pre)), None) or ("ocena" if path.startswith("/api/ocena/") else "izmena_izvora" if path.startswith("/api/izvor/") else "tekst_izvora" if path.startswith("/api/tekst/") else "projekat" if path.startswith("/api/projekat/") else "nepoznato"))
             role = getattr(request.state, "token_role", None) or request.query_params.get("uloga") or getattr(request.state, "body_role", None)
-            self.audit.write(action=action, role=role, status=response.status_code, request_id=rid)
+            self.audit.write(action=action, role=role, status=response.status_code, request_id=rid,
+                             user=getattr(request.state, "token_user", None))
             # same closed field set as the audit file: never the question, body, token or any client text
             ACCESS_LOG.info(json.dumps({"zahtev": rid, "akcija": action, "uloga": role if role in src.ROLES else None,
                                         "status": response.status_code, "ms": round((time.monotonic() - t0) * 1000)}))
@@ -297,10 +351,12 @@ class Guard(BaseHTTPMiddleware):
                 return self._deny(request, 415, f"Telo zahteva mora biti {expected}")
         presented = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip() or None
         if self.tokens and request.url.path.startswith("/api/"):
-            role = role_for_token(self.tokens, presented)
+            if hasattr(self.tokens, "refresh"):
+                self.tokens.refresh()  # file-backed tokens: revocation takes effect on the next request
+            role, user = who_for_token(self.tokens, presented)
             if role is None:
                 return self._deny(request, 401, "Potreban je token")
-            request.state.token_role = role
+            request.state.token_role, request.state.token_user = role, user
         limit = {"/api/dokument": UPLOAD_LIMIT, "/api/slika": IMAGE_LIMIT, "/api/mejl": UPLOAD_LIMIT, "/api/skeniraj": SCAN_LIMIT}.get(request.url.path)
         if limit and request.headers.get("content-length", "0").isdigit() and int(request.headers["content-length"]) > limit:
             return self._deny(request, 413, "Fajl je prevelik")
@@ -362,4 +418,7 @@ def settings(port_hint: str | None = None) -> tuple[set[str], dict[str, str], Ad
         per_minute = int(os.getenv("MOZAK_LIMIT_MINUT", "60"))
     except ValueError:
         raise ValueError("MOZAK_LIMIT_MINUT mora biti ceo broj >= 1") from None
-    return hosts, parse_tokens(os.getenv("MOZAK_TOKENI")), Admission(limit), RateLimit(per_minute)
+    tokens = parse_tokens(os.getenv("MOZAK_TOKENI"))
+    if os.getenv("MOZAK_TOKENI_FAJL"):  # one "token:uloga:Ime Prezime" per line, re-read when the file changes
+        tokens = Tokens.from_file(os.getenv("MOZAK_TOKENI_FAJL"), extra=tokens)
+    return hosts, tokens, Admission(limit), RateLimit(per_minute)

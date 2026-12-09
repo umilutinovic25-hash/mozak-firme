@@ -51,7 +51,8 @@ DocuMind se očekuje u `~/documind`; druga lokacija se zadaje sa `DOCUMIND_PATH`
 |---|---|---|
 | `MOZAK_DANAS` | `2026-11-04` | dan demoa (`danas` = pravi današnji datum) |
 | `MOZAK_CORPUS` / `MOZAK_DATA` | `corpus` / `data` | izvori / indeks i dnevnik pitanja |
-| `MOZAK_TOKENI` | — | `token:uloga,…`: uloga dolazi iz tokena (bez toga je demo sa biranjem uloge) |
+| `MOZAK_TOKENI` | — | `token:uloga[:Ime Prezime],…`: uloga (i osoba, uz ime) dolazi iz tokena; bez toga je demo sa biranjem uloge |
+| `MOZAK_TOKENI_FAJL` | — | isto, jedan token po redu (`#` komentar). Fajl se čita ponovo kad se promeni, pa se token dodaje ili opoziva bez restarta, a fajl sa greškom ne briše važeće tokene. Ime ide u dnevnik pristupa i potvrde čitanja |
 | `MOZAK_EVAL_KLJUC` | — | tajni ključ (bar 16 znakova) koji evaluacija šalje u `X-Mozak-Eval`; bez njega zaglavlje ne znači ništa i svaki poziv je običan saobraćaj. Isti ključ mora biti u okruženju servera i `eval/run.py` |
 | `MOZAK_LIMIT_MINUT` | 60 | najviše pitanja/nacrta/zapisnika u minutu po klijentu (token ili adresa); preko toga 429 + `Retry-After`. Eval sa ključem je izuzet |
 | `MOZAK_IMAGE` | `mozak-firme:latest` | tag slike za compose; u produkciji zakucaj datumski tag koji ispiše `scripts/build_image.sh` |

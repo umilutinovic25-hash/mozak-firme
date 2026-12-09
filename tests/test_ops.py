@@ -203,7 +203,7 @@ def test_audit_csv_export_has_closed_columns_and_no_formula_injection(brain, tmp
     r = c.get("/api/pristup", params={"format": "csv"}, headers=h)
     assert r.headers["content-type"].startswith("text/csv") and "attachment" in r.headers["content-disposition"]
     head, *lines = r.text.strip().splitlines()
-    assert head == "vreme,zahtev,akcija,uloga,ishod,razlog,status" and lines
+    assert head == "vreme,zahtev,akcija,uloga,korisnik,ishod,razlog,status" and lines
     assert security.csv_safe("=1+1") == "'=1+1" and security.csv_safe("+x") == "'+x" and security.csv_safe("ok") == "ok"
 
 

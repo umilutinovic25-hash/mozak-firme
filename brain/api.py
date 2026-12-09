@@ -185,7 +185,8 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     def info(request: Request):
         bound = getattr(request.state, "token_role", None)
         return {"firma": brand["firma"], "brend": brand, "danas": today().isoformat(), "uloge": src.ROLE_LABELS,
-                "demo": not tokens, "uloga_tokena": bound, "otisak": code_print, **brain.stats()}
+                "demo": not tokens, "uloga_tokena": bound,
+                "korisnik": getattr(request.state, "token_user", None), "otisak": code_print, **brain.stats()}
 
     @app.get("/api/izvori")
     def izvori(request: Request, uloga: str | None = None):
@@ -445,7 +446,8 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
 
     @app.post("/api/procitao/{doc_id}")
     def procitao(request: Request, doc_id: str, p: Potvrda):
-        return extra(reads.confirm, brain, role_or_400(request, p.uloga), doc_id, p.ime)
+        name = getattr(request.state, "token_user", None) or p.ime  # a personal token decides who confirmed
+        return extra(reads.confirm, brain, role_or_400(request, p.uloga), doc_id, name)
 
     @app.get("/api/procitano/{doc_id}")
     def procitano(request: Request, doc_id: str, uloga: str | None = None):

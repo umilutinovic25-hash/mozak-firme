@@ -1,0 +1,75 @@
+"""Personal tokens: the token names the person, not just the role. The name comes from the token, never the client."""
+import json
+import os
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from brain import gaps, security
+from brain.api import create_app
+
+TA, TB, TOLD = "a" * 20, "b" * 20, "c" * 20
+
+
+def client(brain, tmp_path, tokens):
+    app = create_app(brain, gaps.QuestionLog(str(tmp_path / "l.jsonl")),
+                     guard=({"testserver"}, tokens, security.Admission(2), security.RateLimit(1000)),
+                     eval_path=str(tmp_path / "e.json"), audit_path=str(tmp_path / "a.jsonl"))
+    return TestClient(app)
+
+
+def test_parse_name_and_old_format():
+    t = security.parse_tokens(f"{TA}:teren:Petar Ilić, {TOLD}:uprava")
+    assert t == {TA: "teren", TOLD: "uprava"}  # still a token -> role mapping
+    assert t.names == {TA: "Petar Ilić"}
+    with pytest.raises(ValueError):
+        security.parse_tokens(f"{TA}:teren:P")  # a name needs at least 3 letters
+
+
+def test_info_says_who_is_signed_in(brain, tmp_path):
+    c = client(brain, tmp_path, security.parse_tokens(f"{TA}:teren:Petar Ilić"))
+    info = c.get("/api/info", headers={"authorization": f"Bearer {TA}"}).json()
+    assert info["uloga_tokena"] == "teren" and info["korisnik"] == "Petar Ilić"
+
+
+def test_audit_row_carries_person_from_token(brain, tmp_path):
+    c = client(brain, tmp_path, security.parse_tokens(f"{TA}:teren:Petar Ilić,{TOLD}:kancelarija"))
+    c.get("/api/izvori", headers={"authorization": f"Bearer {TA}"})
+    c.get("/api/izvori", headers={"authorization": f"Bearer {TOLD}"})
+    rows = [json.loads(x) for x in open(tmp_path / "a.jsonl", encoding="utf-8")]
+    assert [r.get("korisnik") for r in rows if r["akcija"] == "izvori"] == ["Petar Ilić", None]
+
+
+def test_read_confirmation_uses_token_name_not_client_text(brain, tmp_path):
+    c = client(brain, tmp_path, security.parse_tokens(f"{TA}:teren:Petar Ilić,{TB}:uprava:Marko Kovač"))
+    h = {"authorization": f"Bearer {TA}"}
+    doc = c.get("/api/izvori", headers=h).json()[0]["doc_id"]
+    r = c.post(f"/api/procitao/{doc}", json={"ime": "Marko Kovač"}, headers=h)
+    assert r.status_code == 200
+    status = c.get(f"/api/procitano/{doc}", headers={"authorization": f"Bearer {TB}"}).json()
+    who = [p["ime"] for p in status["potvrdili"]]
+    assert who == ["Petar Ilić"]  # a field worker cannot confirm in the director's name
+
+
+def test_tokens_file_is_reloaded_without_restart(tmp_path):
+    f = tmp_path / "tokeni.txt"
+    f.write_text(f"# komentar\n{TA}:teren:Petar Ilić\n")
+    t = security.Tokens.from_file(str(f))
+    assert security.who_for_token(t, TA) == ("teren", "Petar Ilić")
+    time.sleep(0.01)
+    f.write_text(f"{TB}:kancelarija:Jelena Pavlović\n")  # Petar's token revoked, Jelena added
+    os.utime(f, (time.time() + 5, time.time() + 5))
+    t.refresh()
+    assert security.who_for_token(t, TA) == (None, None)
+    assert security.who_for_token(t, TB) == ("kancelarija", "Jelena Pavlović")
+
+
+def test_broken_tokens_file_keeps_previous_tokens(tmp_path):
+    f = tmp_path / "tokeni.txt"
+    f.write_text(f"{TA}:teren:Petar Ilić\n")
+    t = security.Tokens.from_file(str(f))
+    f.write_text("kratak:teren\n")
+    os.utime(f, (time.time() + 5, time.time() + 5))
+    t.refresh()  # a typo while editing must not lock everyone out or open the app
+    assert security.who_for_token(t, TA) == ("teren", "Petar Ilić")
