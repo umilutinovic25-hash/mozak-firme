@@ -4,6 +4,14 @@ AI asistent koji zna sve što firma zna: procedure, mejlove, kalendar, CRM i zap
 
 Demo radi za izmišljenu građevinsku firmu **Kovač Gradnja d.o.o.** (Zemun, 26 zaposlenih) na fiksni dan, 4. novembar 2026.
 
+## Čemu služi
+U maloj firmi znanje je rasuto: procedure su u dokumentima, dogovori u mejlovima, rokovi u CRM-u, odluke na sastancima. Ljudi gube vreme tražeći ih ili pitaju kolegu. Mozak firme ih spaja u jedno mesto za pitanja na srpskom. Odgovor uvek dolazi sa citatom izvora, a kad podatka nema, sistem to kaže umesto da izmišlja. Svako vidi samo ono što njegova uloga sme: poslovođa sa terena ne može da dobije platne razrede, ni posredno kroz odgovor.
+
+## Demo
+[![Demo: Mozak firme](docs/demo.gif)](docs/demo.mp4)
+
+Snimak (54 s, [pun video](docs/demo.mp4)): pitanje sa terena sa citatima iz zapisnika i mejla, isto pitanje o plati kod uprave i kod terena, brifing za danas, zavođenje sastanka iz transkripta, lista izvora i nedeljni izveštaj.
+
 ## Šta radi
 - **Pitaj:** hibridna pretraga (vektori + BM25), odgovor sa citatima, provera citata, odbijanje kad podatka nema. Opšte pitanje (bez projekta, klijenta, mesta ili osobe) dobija prvo pravilnike, a zapisi iz CRM-a se tada izbacuju. U svakom citiranom izvoru istaknuta je rečenica koja potvrđuje tvrdnju. Jezgro je [DocuMind](https://github.com/umilutinovic25-hash/documind) i koristi se kao biblioteka, bez kopiranja koda.
 - **Pristup po ulozi:** uprava vidi 27 izvora, kancelarija 24, teren 11. Plate, sastanak uprave i sastanak sa bankom ne mogu ni da se pretraže iz uloge koja ih ne sme videti, pa ne mogu ni da procure u odgovor.
