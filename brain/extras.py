@@ -316,8 +316,10 @@ def ocr_image(name: str, data: bytes, max_chars: int = 1000) -> str:
             f.write(data)
         try:
             text = ocr_image_file(path)
-        except ExtractionError as e:
-            raise ExtraError("OCR slike nije dostupan na ovom serveru", 501) from e
+        except ExtractionError as e:  # no engine -> 501; timeout or unreadable format -> 422 with the reason
+            if str(e).startswith("OCR nije dostupan"):
+                raise ExtraError("OCR slike nije dostupan na ovom serveru", 501) from e
+            raise ExtraError(str(e), 422) from e
         except Exception as e:
             raise ExtraError("Slika se ne može pročitati", 422) from e
     if not text:

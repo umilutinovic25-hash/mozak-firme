@@ -194,3 +194,15 @@ def test_photo_ocr_with_tesseract_reads_serbian(monkeypatch):
     img.save(buf, "PNG")
     monkeypatch.setenv("OCR_MOTOR", "tesseract")
     assert "skele" in extras.ocr_image("strana.png", buf.getvalue())
+
+
+def test_photo_ocr_timeout_is_422_with_reason(monkeypatch):
+    import subprocess
+    from app import extract
+    from brain import extras
+    monkeypatch.setattr(extract, "_ocrmac", lambda: None)
+    monkeypatch.setattr(extract.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(extract.subprocess, "run", lambda cmd, **kw: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 1)))
+    with pytest.raises(extras.ExtraError) as e:
+        extras.ocr_image("a.png", b"x")
+    assert e.value.status == 422 and "trajao" in str(e.value)
