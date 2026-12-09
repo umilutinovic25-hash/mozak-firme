@@ -11,7 +11,7 @@ Napravi folder `korpus-klijenta/` po uzoru na `corpus/` u ovom repou:
 Proveri pre prvog pokretanja: `python scripts/proveri_korpus.py korpus-klijenta`. Greške se moraju ispraviti, a upozorenja treba pregledati (npr. JMBG koji će biti maskiran).
 
 ## 2. Lični tokeni
-`tokeni/tokeni.txt` pored `docker-compose.yml` (montira se ceo folder, pa se vidi i izmena iz editora koji čuva preimenovanjem), jedan zaposleni po redu (`#` je komentar):
+`tokeni/tokeni.txt` pored `docker-compose.yml` (montira se ceo folder, pa se vidi i izmena iz editora koji čuva preimenovanjem; stara instalacija sa `tokeni.txt` pored compose fajla: `mkdir tokeni && mv tokeni.txt tokeni/`), jedan zaposleni po redu (`#` je komentar):
 ```
 <dug-nasumican-token>:uprava:Marko Kovač
 <drugi>:kancelarija:Jelena Pavlović
@@ -30,7 +30,7 @@ Prvi start povlači `bge-m3` i `gemma3:4b` (nekoliko minuta), pa indeksira korpu
 - Prvi sastanak: 30 pitanja koja zaposleni stvarno postavljaju, upisana u `eval/pitanja.json`, i `python eval/run.py` kao početna mera.
 - Nedeljni izveštaj (kartica „Nedeljni izveštaj“) vlasniku svakog ponedeljka; praznine u znanju se zatvaraju pisanjem odgovora u aplikaciji.
 - Bekap iz cron-a svake noći (baza + korpus, čuva poslednjih 14). Baza je u Docker volumenu, pa bekap ide kroz kontejner:
-  `docker compose exec -T mozak sh scripts/backup.sh /data/backup && docker compose cp mozak:/data/backup ./backup`.
+  `docker compose exec -T mozak sh scripts/backup.sh /data/backup && docker compose cp mozak:/data/backup/. ./backup/`.
   Skripta odbija da radi ako baze nema, umesto da tiho napravi praznu kopiju. Korpus klijenta je i u `./korpus-klijenta` na hostu.
 - Telegram bot za teren: `TELEGRAM_TOKEN` (od @BotFather) i `MOZAK_TELEGRAM_KORISNICI=chat_id:uloga,...`.
 

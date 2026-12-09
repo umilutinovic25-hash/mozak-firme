@@ -33,3 +33,14 @@ def test_note_never_written_into_index(brain):
 def test_documents_and_other_projects_get_no_note(brain):
     hits = _hits(brain, "Ko odobrava nabavku od 200.000 dinara?")
     assert not any("noviji izvor" in h.chunk.text for h in hits)
+
+
+def test_conflict_tag_lands_in_the_conflicting_sentence_on_every_date():
+    from brain.core import date_conflicts
+    old = "Isporuka materijala je 15. marta. Plaćanje fakture ide do 15. marta."
+    new = "Plaćanje fakture pomeramo do 20. aprila."
+    assert [(s.rstrip("."), o, n) for s, o, n in date_conflicts(old, new)] == [("Plaćanje fakture ide do 15. marta", "15. marta", "20. aprila")]
+    two = "Betoniranje ploče je 10. novembar, a pumpa za betoniranje ploče stiže 9. novembra."
+    newer = "Betoniranje ploče pomeramo za 12. novembar, pumpa za betoniranje ploče stiže 11. novembra."
+    got = {(o, n) for _, o, n in date_conflicts(two, newer)}
+    assert ("10. novembar", "12. novembar") in got

@@ -59,3 +59,7 @@ def test_refusal_markers_cover_the_same_family():
     for a in ("Kazna se ne navodi u dokumentima [2].", "Iznos nije pomenut [1].", "Izvori ne pominju kaznu."):
         assert grading.refused(a, {"answered": True})
     assert not grading.refused("Kazna je 0,2% po danu [1].", {"answered": True})
+
+
+def test_marker_next_to_a_guess_is_not_a_refusal():
+    assert not grading.refused("Plata se ne pominje u izvoru, ali iznosi oko 900 EUR.", {"answered": True})

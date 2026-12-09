@@ -81,7 +81,8 @@ def supporting_span(claim: str, source: str) -> list[int] | None:
     return best if best_score >= 2 else None
 
 
-_MONTHS = ("januar", "februar", "mart", "april", "maj", "jun", "jul", "avgust", "septembar", "oktobar", "novembar", "decembar")
+# stems, so case forms match too: "novembar", "novembra", "novembru"
+_MONTHS = ("januar", "februar", "mart", "april", "maj", "jun", "jul", "avgust", "septemb", "oktob", "novemb", "decemb")
 _DATE = re.compile(r"\b(\d{1,2})\.\s*(" + "|".join(_MONTHS) + r")\w*", re.IGNORECASE)
 _SENT = re.compile(r"\n|(?<!\d)\.\s+|;\s+|\s-\s")
 _STOP4 = {"tada", "posl", "kada", "koji", "koja", "koje", "ostaj", "planira"}
@@ -96,9 +97,10 @@ def _facts(sentence: str) -> tuple[set[str], set[str], list[tuple[str, tuple[int
     return stems, {w for w in words if w.isdigit()}, dates
 
 
-def date_conflicts(old_text: str, new_text: str) -> list[tuple[str, str]]:
-    """Pairs (date in the older text, date in the newer text) where two sentences speak of the same thing (two or
-    more shared word stems, same ordinal numbers such as "4. sprat") but name different dates."""
+def date_conflicts(old_text: str, new_text: str) -> list[tuple[str, str, str]]:
+    """(older sentence, its date, the newer date) wherever an older and a newer sentence speak of the same thing (two
+    or more shared word stems, same ordinal numbers such as "4. sprat") but name different dates. Every date of the
+    sentence is compared; with several dates on both sides they pair by position."""
     out = []
     news = [_facts(x) for x in _SENT.split(new_text) if x.strip()]
     for sent in _SENT.split(old_text):
@@ -108,11 +110,12 @@ def date_conflicts(old_text: str, new_text: str) -> list[tuple[str, str]]:
         for n_stems, n_nums, n_dates in news:
             if not n_dates or len(stems & n_stems) < 2 or (nums and n_nums and not nums & n_nums):
                 continue
-            old_text_d, old_key = dates[0]
-            if old_key not in {k for _, k in n_dates}:
-                pair = (old_text_d, n_dates[0][0])
-                if pair not in out:
-                    out.append(pair)
+            new_keys = {k for _, k in n_dates}
+            for i, (d_text, key) in enumerate(dates):
+                if key not in new_keys:
+                    item = (sent.strip(), d_text, n_dates[min(i, len(n_dates) - 1)][0])
+                    if item not in out:
+                        out.append(item)
             break
     return out
 
@@ -153,8 +156,9 @@ class BrainRag(Rag):
 
     def _with_newer_notes(self, hits):
         """Before the model sees the passages: when an older passage and a newer mail/meeting about the same project
-        state different dates for the same thing (date_conflicts), the older date gets an inline correction. The
-        4B model ignored a general "newer wins" note, so the rule names the exact fact. Copies only, never the index."""
+        state different dates for the same thing (date_conflicts), that date gets an inline correction in its own
+        sentence. The 4B model ignored a general "newer wins" note, so the rule names the exact fact. All conflicts
+        are found on the original text (newest source first wins), then applied once. Copies only, never the index."""
         meta = lambda h: self.brain_meta.get(h.chunk.doc_id)
         out = []
         for h in hits:
@@ -163,12 +167,17 @@ class BrainRag(Rag):
                 newer = sorted((o for o in hits if o.chunk.doc_id != h.chunk.doc_id and meta(o) and meta(o).tip in self.NEWS
                                 and meta(o).projekat == m.projekat and (meta(o).datum or "") > m.datum),
                                key=lambda o: meta(o).datum, reverse=True)
+                tags: dict[tuple[str, str], str] = {}
                 for o in newer:
                     n = meta(o)
-                    for old, new in date_conflicts(text, o.chunk.text):
-                        tag = f" [zastarelo: noviji izvor ({src.TIP_LABELS.get(n.tip, n.tip)}, {n.datum}) kaže {new}]"
-                        if old + " [zastarelo" not in text:
-                            text = text.replace(old, old + tag, 1)
+                    for sent, old, new in date_conflicts(h.chunk.text, o.chunk.text):
+                        tags.setdefault((sent, old), f" [zastarelo: noviji izvor ({src.TIP_LABELS.get(n.tip, n.tip)}, {n.datum}) kaže {new}]")
+                fixed: dict[str, str] = {}
+                for (sent, old), tag in tags.items():
+                    cur = fixed.get(sent, sent)
+                    fixed[sent] = cur.replace(old, old + tag, 1)
+                for sent, new_sent in fixed.items():
+                    text = text.replace(sent, new_sent, 1)
             out.append(h if text == h.chunk.text else dataclasses.replace(h, chunk=dataclasses.replace(h.chunk, text=text)))
         return out
 

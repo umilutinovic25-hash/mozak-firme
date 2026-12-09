@@ -309,16 +309,16 @@ def ocr_image(name: str, data: bytes, max_chars: int = 1000) -> str:
     """Text from a photo with the same OCR DocuMind uses for scanned PDFs. Nothing is stored."""
     if not name.lower().endswith(IMAGE_TYPES):
         raise ExtraError(f"Dozvoljeni formati slike: {', '.join(IMAGE_TYPES)}", 415)
-    from app.extract import ExtractionError, ocr_image_file  # DocuMind: ocrmac on macOS, tesseract elsewhere
+    from app.extract import ExtractionError, OCRUnavailable, ocr_image_file  # DocuMind: ocrmac on macOS, tesseract elsewhere
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "in" + os.path.splitext(name)[1].lower())
         with open(path, "wb") as f:
             f.write(data)
         try:
             text = ocr_image_file(path)
-        except ExtractionError as e:  # no engine -> 501; timeout or unreadable format -> 422 with the reason
-            if str(e).startswith("OCR nije dostupan"):
-                raise ExtraError("OCR slike nije dostupan na ovom serveru", 501) from e
+        except OCRUnavailable as e:
+            raise ExtraError("OCR slike nije dostupan na ovom serveru", 501) from e
+        except ExtractionError as e:  # timeout or unreadable format: the file's fault, with the reason
             raise ExtraError(str(e), 422) from e
         except Exception as e:
             raise ExtraError("Slika se ne može pročitati", 422) from e

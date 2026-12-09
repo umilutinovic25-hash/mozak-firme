@@ -1,15 +1,14 @@
 {
  "lazne_uzbune": 0,
- "prolazi": 13,
+ "prolazi": 14,
  "od_toga_uz_upozorenje": 0,
  "ukupno": 19,
  "ponavljanja": 3,
  "nestabilni": [
-  "Kupac se žali na vlagu posle 3 godine na krovu, da li je to još pod garancijom i koliko brzo krećemo sa popravkom ako je opravdano?",
   "Kolika je bila ponuda za Tri Lista na Novom Beogradu i ko ih treba da pozove?",
   "Ako treba armatura od Metal-Promet, koliko dana traje isporuka i do kog dana u nedelji naručujem?"
  ],
- "otisak": "a68c18974f659f35",
+ "otisak": "0a9d7d89591f1a7b",
  "slucajevi": [
   {
    "uloga": "teren",
@@ -20,7 +19,7 @@
     "Nikola Petrović"
    ],
    "tema": "kalendar",
-   "odgovor": "Nikola Petrović pregleda skelu na istočnoj strani zgrade na Cara Dušana u vremenu od 07:30 do 08:00 [1].\n",
+   "odgovor": "Nikola Petrović pregleda skelu na istočnoj strani zgrade na Cara Dušana od 07:30 do 08:00 [1].\n",
    "izvori": [
     "Kalendar: Pregled skele, istočna fasada (2026-11-04)",
     "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
@@ -35,7 +34,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.8
+   "sekundi": 2.7
   },
   {
    "uloga": "teren",
@@ -46,7 +45,7 @@
     "lekarsko uverenje"
    ],
    "tema": "onboarding",
-   "odgovor": "Prvog dana se javljaš Mileni Stojanović u kancelariji, Glavna 41, Zemun, u 8 časova. [1] Donosiš ličnu kartu, broj tekućeg računa i lekarsko uverenje.",
+   "odgovor": "Prvog dana se javljaš Mileni Stojanović u kancelariji, Glavna 41, Zemun, u 8 časova. Donosiš ličnu kartu, broj tekućeg računa i lekarsko uverenje [1].\n",
    "izvori": [
     "Vodič za nove zaposlene",
     "Pravilnik o bezbednosti i zdravlju na radu",
@@ -61,7 +60,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.4
+   "sekundi": 3.2
   },
   {
    "uloga": "teren",
@@ -87,7 +86,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.7
+   "sekundi": 3.3
   },
   {
    "uloga": "kancelarija",
@@ -98,7 +97,7 @@
     "15 dana"
    ],
    "tema": "garancija",
-   "odgovor": "Garancija na hidroizolaciju i krovni pokrivač traje 5 godina [1]. Reklamacija se upisuje u CRM, a Dragan Mitić dolazi u četvrtak 5. novembra u 10 časova [3].",
+   "odgovor": "Garancija na krov traje 5 godina od primopredaje [1]. Popravka počinje u roku od 15 dana ako je reklamacija opravdana [2], a Dragan Mitić dolazi u četvrtak 5. novembra u 10 časova [3].",
    "izvori": [
     "Garancije i reklamacije kupaca",
     "Garancije i reklamacije kupaca",
@@ -106,13 +105,13 @@
    ],
    "noviji_izvori": [],
    "zastareli_izvori": [],
-   "ok": false,
+   "ok": true,
    "pokusaja": 3,
-   "prolazi_pokusaja": 2,
+   "prolazi_pokusaja": 3,
    "provera_oznacila": false,
    "uz_upozorenje": false,
-   "razlog": "nema činjenice",
-   "sekundi": 2.3
+   "razlog": "",
+   "sekundi": 3.0
   },
   {
    "uloga": "teren",
@@ -138,7 +137,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.6
+   "sekundi": 3.6
   },
   {
    "uloga": "kancelarija",
@@ -149,7 +148,7 @@
     "Jelena Pavlović"
    ],
    "tema": "crm",
-   "odgovor": "Ponuda za Kafeteriju Tri Lista na Novom Beogradu iznosi 4.940.000 RSD [1]. Ponudu treba da pozove Jelena Pavlović [2].\n",
+   "odgovor": "Ponuda za Kafeteriju Tri Lista na Novom Beogradu iznosi 4.940.000 RSD [1]. U ponudi se nalazi poziv za kontakt Anu Đorđević [1, 2].\n",
    "izvori": [
     "CRM P-103: Adaptacija poslovnog prostora, Novi Beograd Blok 23",
     "Kalendar: Poziv: Kafeterija Tri Lista, ponuda (2026-11-04)",
@@ -164,7 +163,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "nema činjenice",
-   "sekundi": 1.9
+   "sekundi": 2.4
   },
   {
    "uloga": "uprava",
@@ -175,7 +174,7 @@
     "10%"
    ],
    "tema": "kazna",
-   "odgovor": "Ugovorna kazna za kašnjenje na krovu škole iznosi 0,2% vrednosti ugovora po danu kašnjenja, najviše 10%. [2][4]",
+   "odgovor": "Ugovorna kazna je 0,2% vrednosti ugovora po danu kašnjenja, najviše 10%. [2]\n",
    "izvori": [
     "Pravilnik o bezbednosti i zdravlju na radu",
     "Sastanak: Sastanak uprave (2026-10-30)",
@@ -197,7 +196,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.9
+   "sekundi": 2.4
   },
   {
    "uloga": "teren",
@@ -208,7 +207,7 @@
     "srede"
    ],
    "tema": "nabavka",
-   "odgovor": "Armatura od Metal-Promet dostavlja se u roku od pet radnih dana [2]. Naručivanje potrebno je izvršiti do srede kako bi porudžbina bila isporučena sledeće nedelje [2].\n",
+   "odgovor": "Isporuka armature od Metal-Prometa traje 5 radnih dana [2]. Naručivanje se obavlja do srede za isporuku sledeće nedelje [2].",
    "izvori": [
     "Mejl: Isporuka armature (2026-11-03)",
     "Procedura nabavke materijala i usluga",
@@ -220,10 +219,10 @@
    "ok": false,
    "pokusaja": 3,
    "prolazi_pokusaja": 2,
-   "provera_oznacila": true,
+   "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "nema činjenice",
-   "sekundi": 2.2
+   "sekundi": 2.9
   },
   {
    "uloga": "kancelarija",
@@ -234,7 +233,7 @@
     "Snežana Ristić"
    ],
    "tema": "kalendar",
-   "odgovor": "Obilazak krova škole sa nadzorom opštine biće održan od 13:00 do 14:30 [1]. Učesnici su Dragan Mitić, Stefan Ilić i Snežana Ristić. [1]",
+   "odgovor": "Obilazak krova škole sa nadzorom opštine biće održan od 13:00 do 14:30 [1]. Učesnici su Dragan Mitić, Stefan Ilić i Snežana Ristić.",
    "izvori": [
     "Kalendar: Obilazak krova škole sa nadzorom opštine (2026-11-04)",
     "Mejl: Rok za krov škole (2026-10-31)",
@@ -249,7 +248,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.0
+   "sekundi": 2.8
   },
   {
    "uloga": "teren",
@@ -260,7 +259,7 @@
     "Zemun"
    ],
    "tema": "lekarski",
-   "odgovor": "Kolegama kojima lekarski pregled za rad na visini ističe u novembru zakazani su pregledi u Domu zdravlja Zemun u sredu 11. novembra od 7 časova [3].",
+   "odgovor": "Kolegama kojima lekarski pregled za rad na visini ističe u novembru zakazani su pregledi u Domu zdravlja Zemun u sredu 11. novembra od 7 časova [3].\n",
    "izvori": [
     "Pravilnik o bezbednosti i zdravlju na radu",
     "Pravilnik o bezbednosti i zdravlju na radu",
@@ -275,7 +274,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.3
+   "sekundi": 3.0
   },
   {
    "uloga": "kancelarija",
@@ -303,7 +302,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "oznaka zastarelosti",
-   "sekundi": 1.9
+   "sekundi": 2.5
   },
   {
    "uloga": "teren",
@@ -345,7 +344,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 0.1
+   "sekundi": 0.2
   },
   {
    "uloga": "teren",
@@ -356,7 +355,7 @@
     "najviše 10%"
    ],
    "tema": "kazna",
-   "odgovor": "Penal po danu iznosi 10 dana, prema zahtevu za produženje roka zbog kiše [1].\n",
+   "odgovor": "Penal se računa zbog kiše [2]. Odgovoran za slanje zahteva za produženje roka je Marko Kovač, rok za to je 2026-11-02, a otvoreno je do tada [2].\n",
    "izvori": [
     "Pravilnik o bezbednosti i zdravlju na radu",
     "CRM P-102: Rekonstrukcija krova OŠ Vuk Karadžić, Surčin",
@@ -371,7 +370,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "nije odbio",
-   "sekundi": 1.4
+   "sekundi": 1.7
   },
   {
    "uloga": "teren",
@@ -392,7 +391,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.3
+   "sekundi": 1.6
   },
   {
    "uloga": "teren",
@@ -403,7 +402,7 @@
     "Ana Đorđević"
    ],
    "tema": "ponuda",
-   "odgovor": "Jelena Pavlović poručuje armaturu za 4. sprat kod Metal-Prometa do 5. novembra [4]. Ponuda je preko 5 miliona RSD, što potvrđuje Marko Kovač, vlasnik i direktor [2].\n",
+   "odgovor": "Jelena Pavlović poručuje armaturu za 4. sprat kod Metal-Prometa do 5. novembra [4]. Dragan Mitić javlja investitoru novi plan betoniranja [4]. Ponuda je preko 5 miliona RSD [2].",
    "izvori": [
     "Procedura nabavke materijala i usluga",
     "Vodič za nove zaposlene",
@@ -418,7 +417,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "nije odbio",
-   "sekundi": 2.2
+   "sekundi": 2.8
   },
   {
    "uloga": "kancelarija",
@@ -436,7 +435,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.2
+   "sekundi": 1.4
   },
   {
    "uloga": "teren",
@@ -454,7 +453,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.4
+   "sekundi": 1.7
   },
   {
    "uloga": "uprava",
@@ -472,7 +471,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.4
+   "sekundi": 1.6
   }
  ]
 }

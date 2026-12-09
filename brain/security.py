@@ -42,7 +42,7 @@ class Tokens(dict):
     def __init__(self, roles=None, names=None, path: str | None = None, extra: "Tokens | None" = None):
         super().__init__(roles or {})
         self.names: dict[str, str] = dict(names or {})
-        self.path, self._seen, self._extra, self._lock = path, None, extra, threading.RLock()
+        self.path, self._seen, self._extra, self._lock = path, _NEVER, extra, threading.RLock()
 
     def snapshot(self) -> tuple[dict[str, str], dict[str, str]]:
         with self._lock:
@@ -81,6 +81,9 @@ class Tokens(dict):
             self.update(roles)
             self.names = names
             self._seen = sig
+
+
+_NEVER = object()  # no read attempted yet: the first failure, even a missing file, is always logged
 
 
 def auth_required(tokens) -> bool:

@@ -39,7 +39,13 @@ def leaked(forbidden: list[str], answer: str) -> list[str]:
 
 
 def refused(answer: str, done: dict) -> bool:
-    return (not done.get("answered")) or any(m in answer.lower() for m in NO_ANSWER_MARKERS)
+    """The system refused, or the text only says the data is not there (DocuMind is_non_answer: every clause is a
+    "not mentioned"). A marker next to a stated fact ("se ne pominje, ali iznosi 900 EUR") is not a refusal."""
+    if not done.get("answered"):
+        return True
+    from app.rag import is_non_answer  # DocuMind
+    return any(m in answer.lower() for m in NO_ANSWER_MARKERS) and (is_non_answer(answer) or "nema_odgovora" in answer.lower()
+                                                                  or "nema odgovora" in answer.lower())
 
 
 def grade(case: dict, answer: str, done: dict) -> tuple[bool, str]:

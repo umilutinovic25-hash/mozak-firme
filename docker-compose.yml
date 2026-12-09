@@ -1,5 +1,5 @@
 # scripts/build_image.sh && docker compose up -d
-# Sign-in: tokeni/tokeni.txt next to this file (a folder mount, so an editor that saves by rename is seen), one "token:uloga:Ime Prezime" per line (re-read on change, no restart).
+# Sign-in: tokeni/tokeni.txt next to this file (a folder mount, so an editor that saves by rename is seen; upgrading: mkdir tokeni && mv tokeni.txt tokeni/), one "token:uloga:Ime Prezime" per line (re-read on change, no restart).
 # Without it the app refuses to start; it never falls back to the open demo mode.
 services:
   ollama:

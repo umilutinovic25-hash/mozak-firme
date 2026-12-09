@@ -138,7 +138,7 @@ def backup(db: str, dest: str) -> None:
     would create an empty one and the "backup" would silently hold nothing."""
     if not os.path.isfile(db):
         raise FileNotFoundError(f"nema baze: {db}")
-    src = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
+    src = sqlite3.connect(db, timeout=30)  # existence checked above; a plain path is safe with spaces, "#" or "?"
     out = sqlite3.connect(dest)
     try:
         src.backup(out)
