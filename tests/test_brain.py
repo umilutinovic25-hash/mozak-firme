@@ -719,3 +719,23 @@ def test_corpus_checker_flags_real_problems(corpus):
 def test_short_eval_key_is_refused_at_startup(brain):
     with pytest.raises(ValueError, match="bar 16"):
         make_app(brain, eval_key="kratko")
+
+
+def test_bot_and_mcp_survive_model_outage(brain, tmp_path, monkeypatch):
+    from app.providers import LLMError
+    from brain import mcp_server
+
+    def down(*a, **k):
+        raise LLMError("Ollama: llama-server process has terminated: signal: killed")
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(brain, "ask", down)
+    log = gaps.QuestionLog(str(tmp_path / "l.jsonl"))
+    bot = tg.Bot(brain, {1: "teren"}, log, lambda: DAY)
+    [(chat, msg)] = bot.handle({"message": {"chat": {"id": 1}, "text": "Koliko je dnevnica?"}})
+    assert chat == 1 and "ne odgovara" in msg
+    monkeypatch.setattr(mcp_server, "brain", lambda: brain)
+    monkeypatch.setattr(mcp_server, "_log", log)
+    out = mcp_server.pitaj("Koliko je dnevnica?")
+    assert out["odgovoreno"] is False and "ne odgovara" in out["odgovor"]
+    assert log.rows() == []  # an outage is not a knowledge gap

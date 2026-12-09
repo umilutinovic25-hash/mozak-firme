@@ -12,7 +12,10 @@ import re
 import time
 from typing import Callable
 
+import logging
+
 import httpx
+from app.providers import LLMError  # DocuMind
 
 from . import briefing, gaps, report
 from . import sources as src
@@ -123,13 +126,20 @@ class Bot:
         if text.startswith("/"):
             return [(chat, HELP)]
         tokens, done = [], {}
-        for kind, payload in self.brain.ask(text[:1000], role, today=self.today()):
-            if kind == "token":
-                tokens.append(payload)
-            elif kind == "done":
-                done = payload
+        try:
+            for kind, payload in self.brain.ask(text[:1000], role, today=self.today()):
+                if kind == "token":
+                    tokens.append(payload)
+                elif kind == "done":
+                    done = payload
+        except LLMError:  # the bot keeps running; an outage is not logged as a knowledge gap
+            logging.getLogger("mozak").exception("bot: model nije odgovorio")
+            return [(chat, OUTAGE)]
         self.log.record(text[:1000], role, done.get("answered", False), [s["doc"] for s in done.get("sources", [])])
         return [(chat, format_answer("".join(tokens), done))]
+
+
+OUTAGE = "Model trenutno ne odgovara. Pokušaj ponovo za par minuta."
 
 
 def run() -> None:  # pragma: no cover - network loop

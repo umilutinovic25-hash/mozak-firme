@@ -13,7 +13,7 @@ from . import briefing, drafts, gaps, report
 from . import sources as src
 from .api import CORPUS, DATA, today
 from .core import Brain, BrainRag, OllamaJson
-from app.providers import make_providers  # DocuMind
+from app.providers import LLMError, make_providers  # DocuMind
 from app.stores import NumpyStore
 
 ROLE = os.getenv("MOZAK_ULOGA", "teren")  # least privilege unless told otherwise
@@ -45,11 +45,15 @@ server = MCPServer(
 @server.tool(description="Postavi pitanje o firmi. Vraća odgovor sa citatima izvora i upozorenjima o zastarelim ili novijim izvorima.")
 def pitaj(pitanje: str) -> dict:
     text, done = [], {}
-    for kind, payload in brain().ask(pitanje, ROLE, today=today()):
-        if kind == "token":
-            text.append(payload)
-        elif kind == "done":
-            done = payload
+    try:
+        for kind, payload in brain().ask(pitanje, ROLE, today=today()):
+            if kind == "token":
+                text.append(payload)
+            elif kind == "done":
+                done = payload
+    except LLMError:  # outage: say so, and do not log it as a knowledge gap
+        return {"odgovor": "Model trenutno ne odgovara. Pokušaj ponovo za par minuta.", "odgovoreno": False,
+                "izvori": [], "noviji_izvori": []}
     _log.record(pitanje, ROLE, done.get("answered", False), [s["doc"] for s in done.get("sources", [])])
     return {
         "odgovor": "".join(text).strip(),
