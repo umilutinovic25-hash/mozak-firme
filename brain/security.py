@@ -29,7 +29,7 @@ CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
     "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self'; manifest-src 'self'"
 )
-MODEL_PATHS = ("/api/pitaj", "/api/nacrt", "/api/sastanak", "/api/brifing")
+MODEL_PATHS = ("/api/pitaj", "/api/nacrt", "/api/sastanak", "/api/brifing", "/api/prevedi", "/api/proveri-tekst")
 
 
 def parse_tokens(spec: str | None) -> dict[str, str]:
@@ -79,6 +79,9 @@ ACTIONS = {
     "/api/izvori": "izvori", "/api/praznine": "praznine", "/api/praznine/eval": "praznine_eval",
     "/api/praznine/odgovor": "odgovor_na_prazninu", "/api/izvestaj": "izvestaj", "/api/osvezi": "osvezi",
     "/api/info": "info", "/api/metrika": "metrika", "/api/zdravlje": "zdravlje", "/api/pristup": "dnevnik_pristupa", "/api/dokument": "dodaj_dokument", "/api/crm/zadatak": "crm_zadatak",
+    "/api/trazi": "trazi", "/api/uporedi": "uporedi", "/api/vremenska-linija": "vremenska_linija", "/api/projekti": "projekti",
+    "/api/graf": "graf", "/api/uvod": "uvod", "/api/toplotna": "toplotna_mapa", "/api/proveri-tekst": "proveri_tekst",
+    "/api/prevedi": "prevedi", "/api/zahtev-pristupa": "zahtev_pristupa", "/api/slika": "slika_u_tekst",
 }
 REASONS = {401: "bez_tokena", 403: "zabranjeno", 404: "ne_postoji", 415: "pogresan_format", 421: "nepoznat_host",
            422: "neispravan_zahtev", 400: "neispravan_zahtev", 409: "vec_postoji", 413: "prevelik", 429: "previse_zahteva", 503: "zauzeto"}
@@ -264,7 +267,7 @@ class Guard(BaseHTTPMiddleware):
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         self.metrics.observe(response.status_code, time.monotonic() - t0)
         if path.startswith("/api/"):
-            action = ("eval_" if request.state.is_eval else "") + (ACTIONS.get(path) or ("ocena" if path.startswith("/api/ocena/") else "izmena_izvora" if path.startswith("/api/izvor/") else "nepoznato"))
+            action = ("eval_" if request.state.is_eval else "") + (ACTIONS.get(path) or ("ocena" if path.startswith("/api/ocena/") else "izmena_izvora" if path.startswith("/api/izvor/") else "tekst_izvora" if path.startswith("/api/tekst/") else "projekat" if path.startswith("/api/projekat/") else "nepoznato"))
             role = getattr(request.state, "token_role", None) or request.query_params.get("uloga") or getattr(request.state, "body_role", None)
             self.audit.write(action=action, role=role, status=response.status_code, request_id=rid)
             # same closed field set as the audit file: never the question, body, token or any client text
@@ -281,7 +284,7 @@ class Guard(BaseHTTPMiddleware):
         if origin and origin.split("://", 1)[-1] not in self.hosts:
             return self._deny(request, 403, "Zahtev sa drugog sajta nije dozvoljen")
         if request.method == "POST" and request.url.path.startswith("/api/") and request.url.path != "/api/osvezi":
-            expected = "multipart/form-data" if request.url.path == "/api/dokument" else "application/json"
+            expected = "multipart/form-data" if request.url.path in ("/api/dokument", "/api/slika") else "application/json"
             if request.headers.get("content-type", "").split(";")[0].strip() != expected:
                 return self._deny(request, 415, f"Telo zahteva mora biti {expected}")
         presented = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip() or None

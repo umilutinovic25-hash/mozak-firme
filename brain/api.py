@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import briefing, core, drafts, gaps, meetings, report
+from . import briefing, core, drafts, extras, gaps, meetings, report
 from . import security
 from . import sources as src
 from .core import Brain, BrainRag, OllamaJson
@@ -61,6 +61,17 @@ class CrmZadatak(BaseModel):
     odgovoran: str = Field(min_length=2, max_length=80)
     rok: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     uloga: str | None = None
+
+
+class Tekst(BaseModel):
+    tekst: str = Field(min_length=1, max_length=6000)
+    uloga: str | None = None
+    jezik: str | None = None
+
+
+class ZahtevPristupa(BaseModel):
+    pitanje: str = Field(min_length=3, max_length=300)
+    uloga: str
 
 
 class IzmenaIzvora(BaseModel):
@@ -162,6 +173,8 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         def sse():
             try:
                 for kind, payload in brain.ask(p.pitanje, role, [t.model_dump() for t in p.istorija], today=today()):
+                    if kind == "done":
+                        payload["predlozi"] = extras.followups(payload["sources"], payload["answered"])
                     if kind == "done" and not is_eval:  # eval traffic must not pose as employee questions
                         payload["pitanje_id"] = log.record(p.pitanje, role, payload["answered"], [s["doc"] for s in payload["sources"]])
                     yield f"event: {kind}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
@@ -310,6 +323,71 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     def osvezi(request: Request, uloga: str | None = None):
         management_only(request, uloga)
         return brain.load()
+
+    def extra(fn, *a):
+        try:
+            return fn(*a)
+        except extras.ExtraError as e:
+            raise HTTPException(e.status, str(e))
+
+    @app.get("/api/trazi")
+    def trazi(request: Request, q: str = Query("", max_length=100), uloga: str | None = None):
+        return extras.search(brain, role_or_400(request, uloga), q)
+
+    @app.get("/api/tekst/{doc_id}")
+    def tekst_izvora(request: Request, doc_id: str, uloga: str | None = None):
+        return extra(extras.source_text, brain, role_or_400(request, uloga), doc_id)
+
+    @app.get("/api/uporedi")
+    def uporedi(request: Request, a: str = Query(max_length=40), b: str = Query(max_length=40), uloga: str | None = None):
+        return extra(extras.compare, brain, role_or_400(request, uloga), a, b)
+
+    @app.get("/api/vremenska-linija")
+    def vremenska_linija(request: Request, q: str = Query("", max_length=100), uloga: str | None = None):
+        return extra(extras.timeline, brain, role_or_400(request, uloga), q)
+
+    @app.get("/api/projekti")
+    def projekti(request: Request, uloga: str | None = None):
+        return extras.projects(brain, role_or_400(request, uloga), today())
+
+    @app.get("/api/projekat/{sifra}")
+    def projekat(request: Request, sifra: str, uloga: str | None = None):
+        return extra(extras.project_map, brain, role_or_400(request, uloga), sifra, today())
+
+    @app.get("/api/graf")
+    def graf(request: Request, uloga: str | None = None):
+        return extras.graph(brain, role_or_400(request, uloga))
+
+    @app.get("/api/uvod")
+    def uvod(request: Request, uloga: str | None = None):
+        return extras.onboarding(brain, role_or_400(request, uloga), today())
+
+    @app.get("/api/toplotna")
+    def toplotna(request: Request, uloga: str | None = None):
+        management_only(request, uloga)
+        return extras.heatmap(log)
+
+    @app.post("/api/proveri-tekst")
+    def proveri_tekst(request: Request, t: Tekst):
+        return extra(extras.check_text, brain, role_or_400(request, t.uloga), t.tekst)
+
+    @app.post("/api/prevedi")
+    def prevedi(t: Tekst):
+        return extra(extras.translate, brain, t.tekst, t.jezik or "")
+
+    @app.post("/api/zahtev-pristupa")
+    def zahtev_pristupa(request: Request, z: ZahtevPristupa):
+        role = role_or_400(request, z.uloga)
+        log.record("[Zahtev za pristup] " + z.pitanje, role, False, [])
+        return {"ok": True}
+
+    @app.post("/api/slika")
+    async def slika(request: Request, fajl: UploadFile = File(...), uloga: str | None = Form(None)):
+        role_or_400(request, uloga)
+        data = await fajl.read(UPLOAD_MAX + 1)
+        if len(data) > UPLOAD_MAX:
+            raise HTTPException(413, f"Slika je veća od {UPLOAD_MAX // 1024 // 1024} MB")
+        return {"tekst": extra(extras.ocr_image, fajl.filename or "slika", data)}
 
     web = os.path.join(ROOT, "web")
     if os.path.isdir(web):
