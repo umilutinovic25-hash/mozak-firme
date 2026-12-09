@@ -147,7 +147,7 @@ async function ask(q) {
   chat.append(a); a.scrollIntoView({ block: "end", behavior: "smooth" });
   let text = "";
   try {
-    const r = await fetch("/api/pitaj", authed({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pitanje: q, uloga: role, istorija: history }) }));
+    const r = await fetch("/api/pitaj", authed({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pitanje: q, uloga: role, istorija: history, izvor: window.More?.askOnly()?.id || null }) }));
     if (!r.ok) throw new Error(`Greška ${r.status}`);
     const reader = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -422,6 +422,7 @@ function gapForm(item, g) {
   };
   item.append(f);
   f.tekst.focus();
+  window.Extras?.afterGapForm?.(f, g);
 }
 
 /* ---------- upload ---------- */
@@ -439,7 +440,7 @@ $("#upload").onsubmit = async (e) => {
     const r = await fetch("/api/dokument", authed({ method: "POST", body: fd }));
     const j = await r.json();
     if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `Greška ${r.status}`);
-    msg.textContent = `Dodato: ${j.strana} ${j.strana % 10 >= 2 && j.strana % 10 <= 4 && (j.strana % 100 < 12 || j.strana % 100 > 14) ? "strane" : "strana"}${j.ocr_strana ? `, ${j.ocr_strana} preko OCR-a` : ""}.`;
+    msg.textContent = `${j.nova_verzija ? "Nova verzija (stara je u arhivi): " : "Dodato: "}${j.strana} ${j.strana % 10 >= 2 && j.strana % 10 <= 4 && (j.strana % 100 < 12 || j.strana % 100 > 14) ? "strane" : "strana"}${j.ocr_strana ? `, ${j.ocr_strana} preko OCR-a` : ""}.`;
     f.reset(); loadSources(true);
   } catch (err) { msg.textContent = err.message; }
   finally { btn.disabled = false; }

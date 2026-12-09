@@ -1,0 +1,115 @@
+/* Second round of UI helpers (more.js). Positions come from CSS variables set via CSSOM, never inline styles (CSP). */
+
+/* 29 brand: only when the client colour differs from the default, so the stock look is untouched */
+:root.branded { --accent: var(--brand-light); --accent-text: color-mix(in srgb, var(--brand-light) 82%, black); --accent-soft: color-mix(in srgb, var(--brand-light) 16%, white); }
+@media (prefers-color-scheme: dark) { :root.branded:not([data-theme="light"]) { --accent: var(--brand-dark); --accent-text: var(--brand-dark); --accent-soft: color-mix(in srgb, var(--brand-dark) 22%, black); } }
+:root.branded[data-theme="dark"] { --accent: var(--brand-dark); --accent-text: var(--brand-dark); --accent-soft: color-mix(in srgb, var(--brand-dark) 22%, black); }
+.brand .logo { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; }
+
+/* 1 confidence band */
+.conf { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; margin: 10px 0 0 8px; color: var(--muted); flex-wrap: wrap; }
+.conf .bars { display: inline-flex; gap: 2px; align-items: flex-end; }
+.conf .bars i { width: 4px; border-radius: 1px; background: var(--line); }
+.conf .bars i:nth-child(1) { height: 6px; } .conf .bars i:nth-child(2) { height: 9px; } .conf .bars i:nth-child(3) { height: 12px; }
+.conf.visoka .bars i { background: var(--ok); }
+.conf.srednja .bars i:nth-child(-n+2) { background: var(--accent); }
+.conf.niska .bars i:nth-child(1) { background: var(--warn); }
+.conf.visoka { color: var(--ok); } .conf.niska { color: var(--warn); }
+.conf .why { color: var(--muted); font-size: 11px; }
+.conf .why::before { content: "· "; }
+
+/* 2 simpler wording, 7 asked before */
+.simple-row { margin: 0 0 6px; }
+.simple-out { font-size: 14px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: var(--accent-soft); border-radius: 8px; margin-bottom: 8px; }
+.simple-out[hidden] { display: none; }
+.simple-out p { margin: 0 0 6px; }
+.fresh.again { background: var(--accent-soft); color: var(--ink); }
+.fresh.again p { margin: 0; }
+.fresh.again ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* 15 glossary terms */
+abbr.term { text-decoration: underline dotted color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; cursor: help; }
+abbr.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+/* 26 ask one document */
+.only-chip { position: fixed; left: 50%; transform: translateX(-50%); bottom: 100px; z-index: 6; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); font-size: 13px; max-width: calc(100% - 32px); }
+.only-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:has(.convo:not([hidden])) .only-chip { bottom: 122px; }
+#izvori-list li[draggable="true"], .sp-body h2[draggable="true"] { cursor: grab; }
+body.dragging-src .ask { outline: 2px dashed var(--accent); outline-offset: 4px; }
+.ask.drop { background: var(--accent-soft); }
+
+/* 27 split screen from 1100px (extras.css does it from 1280px) */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  body.panel-open main { margin-right: 470px; margin-left: 16px; }
+  body.panel-open .sidepanel { width: 450px; }
+  body.panel-open .ask, body.panel-open .convo, body.panel-open .only-chip { left: calc(50% - 225px); width: min(600px, calc(100% - 520px)); }
+}
+.sidepanel mark.hl { scroll-margin: 40vh; }
+
+/* side panel tools: 11 summary, 12 read receipt, 13 versions */
+.sum { font-size: 14px; color: var(--muted); margin: 0 0 12px; }
+.sum .tag { margin-right: 6px; }
+.sp-tools { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; display: grid; gap: 10px; justify-items: start; }
+.read-form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.read-form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.read-form input { min-width: 200px; }
+.who-out:empty { display: none; }
+.who-out h3, .sp-tools h3 { font-size: 13px; margin: 6px 0 2px; }
+.versions { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 13px; }
+.sum-d { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.sum-d summary { cursor: pointer; color: var(--accent-text); }
+.sum-d p { margin: 4px 0 0; }
+
+/* 16 mail import, 17 scan */
+.ingest-more { display: grid; gap: 8px; margin: 0 0 18px; }
+.ingest-more .acc { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); }
+.ingest-more .upload { margin: 10px 0 0; border: 0; padding: 0; background: none; }
+
+/* 22 weekly plan */
+.plan { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.plan-day { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); }
+.plan-day.empty { opacity: .7; }
+.plan-day h3 { font-size: 14px; margin: 0 0 6px; }
+.plan-day .pi { font-size: 13px; margin: 4px 0; }
+.plan-day .pi .tag { margin-right: 4px; }
+.plan-day .ev { color: var(--ink); }
+.plan-who { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+
+/* 23 live dictation */
+#live-btn.rec { color: var(--warn); border-color: var(--warn); }
+
+/* 25 project risk */
+.risk { display: inline-flex; align-items: center; gap: 6px; }
+.risk .light { width: 10px; height: 10px; border-radius: 50%; }
+.risk .light.crveno { background: var(--warn); } .risk .light.zuto { background: #d29a22; } .risk .light.zeleno { background: var(--ok); }
+.risk-why { font-size: 12px; }
+.risk-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: -6px 0 8px; }
+
+/* 28 draggable graph */
+.graph .n { cursor: grab; touch-action: none; }
+.graph .n.grab { cursor: grabbing; }
+
+/* 14 contradictions */
+.item.contra { grid-template-columns: auto 1fr; }
+.item.contra > span:last-child { grid-column: 2; }
+
+/* 20 shared conversation */
+.shared-head { background: var(--accent-soft); }
+
+/* 30 spotlight tour */
+.tour { position: fixed; inset: 0; z-index: 100; }
+.tour-hole { position: fixed; left: var(--x); top: var(--y); width: var(--w); height: var(--h); border-radius: 10px; box-shadow: 0 0 0 9999px rgba(15, 12, 8, .62); outline: 2px solid var(--accent); transition: all .25s ease; pointer-events: none; }
+.tour-card { position: fixed; left: var(--cx); top: var(--cy); width: min(320px, calc(100vw - 24px)); background: var(--surface); color: var(--ink); border-radius: var(--radius); padding: 14px 16px; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.tour.above .tour-card { transform: translateY(-100%); }
+.tour-card h2 { margin: 0 0 6px; font-size: 16px; }
+.tour-card p { margin: 0 0 10px; font-size: 14px; }
+.tour-card .row { justify-content: flex-end; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .tour-hole { transition: none; } }
+@media (max-width: 640px) { .tour-card { left: 12px; } .only-chip { bottom: 92px; } }
+
+/* 20: two buttons in the conversation bar stay on one line each */
+.convo button { white-space: nowrap; flex: none; }
+#convo-text { min-width: 0; }
+@media (max-width: 640px) { #convo-text { font-size: 12px; } }
+.tour-card #tour-next { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

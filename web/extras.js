@@ -91,12 +91,27 @@ function closePanel() {
   if (p.hidden) return;
   p.hidden = true; document.body.classList.remove("panel-open"); panelOpener?.focus?.();
 }
-async function openSource(id, opener) {
+// the supporting sentence, found in the full text (whitespace may differ between the chunk and the document)
+function markIn(text, mark) {
+  if (!mark) return esc(text);
+  let a = text.indexOf(mark), len = mark.length;
+  if (a < 0) {
+    const words = mark.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const m = words.length ? new RegExp(words.join("\\s+")).exec(text) : null;
+    if (!m) return esc(text);
+    a = m.index; len = m[0].length;
+  }
+  return `${esc(text.slice(0, a))}<mark class="hl" id="sp-mark">${esc(text.slice(a, a + len))}</mark>${esc(text.slice(a + len))}`;
+}
+async function openSource(id, opener, mark) {
   try {
     const d = await api(`/api/tekst/${encodeURIComponent(id)}?${q({ uloga: role })}`);
     const due = d.proveriti_do ? `<span class="${d.proveriti_do < (window.TODAY || "") ? "stale-note" : ""}">provera do ${escd(d.proveriti_do)}</span>` : "";
     openPanel(`<div class="sp-kind"><span class="tag sutra">${esc(TIP[d.tip] || d.tip)}</span>${d.datum ? `<span class="muted">${escd(d.datum)}</span>` : ""}${d.projekat ? `<span class="muted">${esc(d.projekat)}</span>` : ""}</div>
-      <h2>${esc(d.naziv)}</h2>${d.vlasnik ? `<p class="muted">Vlasnik: ${esc(d.vlasnik)} · ${due}</p>` : ""}<pre class="doc">${esc(d.tekst)}</pre>`, opener);
+      <h2>${esc(d.naziv)}</h2>${d.vlasnik ? `<p class="muted">Vlasnik: ${esc(d.vlasnik)} · ${due}</p>` : ""}<pre class="doc">${markIn(d.tekst, mark)}</pre>`, opener);
+    $("#sidepanel").dataset.id = id;
+    $("#sp-mark")?.scrollIntoView({ block: "center" });
+    window.More?.afterPanel(d, $("#sidepanel .sp-body"));
   } catch (err) { toast(err.message); }
 }
 
@@ -106,7 +121,7 @@ function commands() {
   const c = TABS().map((t) => ({ label: `Idi na: ${document.querySelector(`.tabs [data-tab="${t}"]`).textContent.replace(/\s*\d+\/\d+$/, "").trim()}`, run: () => setTab(t) }));
   document.querySelectorAll("#roles button:not(:disabled)").forEach((b) => c.push({ label: `Uloga: ${b.textContent}`, run: () => setRole(b.dataset.role) }));
   c.push({ label: "Promeni temu", run: cycleTheme }, { label: "Vodič kroz demo", run: () => toggleDemo(true) },
-    { label: "Novi razgovor", run: newConvo }, { label: "Prečice na tastaturi", run: showHelp });
+    { label: "Novi razgovor", run: newConvo }, { label: "Prečice na tastaturi", run: showHelp }, ...(window.More?.commands() || []));
   (ls.get(`moja:${role}`, [])).forEach((x) => c.push({ label: `Pitaj: ${x}`, run: () => { setTab("pitaj"); ask(x); } }));
   return c;
 }
@@ -441,16 +456,21 @@ let projView = "kartice";
 async function renderProjects() {
   const box = $("#projekti");
   box.innerHTML = `<form class="proj-search" id="proj-search"><input id="proj-q" placeholder="Traži temu ili šifru projekta (npr. kran, krov, P-101)" aria-label="Tema ili šifra projekta"><button type="submit">Vremenska linija</button><button type="button" class="ghost" id="proj-watch">Prati temu</button></form>
-    <div class="seg" role="group" aria-label="Prikaz"><button type="button" data-v="kartice" aria-pressed="${projView === "kartice"}">Projekti</button><button type="button" data-v="graf" aria-pressed="${projView === "graf"}">Mreža ljudi i projekata</button></div>
+    <div class="seg" role="group" aria-label="Prikaz"><button type="button" data-v="kartice" aria-pressed="${projView === "kartice"}">Projekti</button><button type="button" data-v="graf" aria-pressed="${projView === "graf"}">Mreža ljudi i projekata</button><button type="button" data-v="odluke" aria-pressed="${projView === "odluke"}">Odluke</button></div>
     <div id="proj-body"><p class="muted">Učitavam…</p></div>`;
   $("#proj-search").onsubmit = (e) => { e.preventDefault(); const t = $("#proj-q").value.trim(); if (t) showTimeline(t); };
   $("#proj-watch").onclick = () => { const t = $("#proj-q").value.trim(); if (t.length >= 3) watch(t); else toast("Upiši bar tri slova teme."); };
   box.querySelectorAll(".seg button").forEach((b) => (b.onclick = () => { projView = b.dataset.v; renderProjects(); }));
-  try { projView === "graf" ? await renderGraph() : await renderCards(); } catch (err) { $("#proj-body").innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+  try { projView === "graf" ? await renderGraph() : projView === "odluke" ? await window.More.renderDecisions($("#proj-body")) : await renderCards(); } catch (err) { $("#proj-body").innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+}
+const RISK = { crveno: ["kasni", "Rizik: visok"], zuto: ["danas", "Rizik: srednji"], zeleno: ["ok", "Rizik: nizak"] };
+function riskTag(r) {
+  if (!r || !RISK[r.nivo]) return "";
+  return `<span class="risk"><span class="light ${r.nivo}" aria-hidden="true"></span><span class="tag ${RISK[r.nivo][0]}">${RISK[r.nivo][1]}</span></span><span class="muted risk-why">${esc(r.razlozi.join(" · "))}</span>`;
 }
 async function renderCards() {
   const ps = await api(`/api/projekti?${q({ uloga: role })}`);
-  $("#proj-body").innerHTML = `<div class="cards">${ps.map((p) => `<button type="button" class="card" data-p="${esc(p.sifra)}"><span class="tag sutra">${esc(p.sifra)}</span><strong>${esc(p.naziv)}</strong><span class="muted">${esc(p.poslovodja)} · ${esc(p.status)}</span>${p.kasni ? `<span class="tag kasni">${p.kasni} kasni</span>` : `<span class="tag ok">u roku</span>`}</button>`).join("") || `<p class="muted">Tvoja uloga ne vidi nijedan projekat.</p>`}</div>`;
+  $("#proj-body").innerHTML = `<div class="cards">${ps.map((p) => `<button type="button" class="card" data-p="${esc(p.sifra)}"><span class="tag sutra">${esc(p.sifra)}</span><strong>${esc(p.naziv)}</strong><span class="muted">${esc(p.poslovodja)} · ${esc(p.status)}</span>${riskTag(p.rizik)}</button>`).join("") || `<p class="muted">Tvoja uloga ne vidi nijedan projekat.</p>`}</div>`;
   $("#proj-body").querySelectorAll(".card").forEach((c) => (c.onclick = () => showProject(c.dataset.p)));
 }
 async function showProject(code) {
@@ -459,7 +479,7 @@ async function showProject(code) {
     const p = await api(`/api/projekat/${encodeURIComponent(code)}?${q({ uloga: role })}`);
     const STATE = { kasni: "kasni", danas: "danas", otvoreno: "sutra", gotovo: "ok" };
     body.innerHTML = `<button type="button" class="ghost small back">← Svi projekti</button>
-      <h2>${esc(p.sifra)} · ${esc(p.naziv)}</h2><p class="muted">Klijent: ${esc(p.klijent)} · poslovođa ${esc(p.poslovodja)} · ${esc(p.status)}, ${esc(p.faza)} · ugovoreni rok ${escd(p.rok)}</p>
+      <h2>${esc(p.sifra)} · ${esc(p.naziv)}</h2><div class="risk-row">${riskTag(p.rizik)}</div><p class="muted">Klijent: ${esc(p.klijent)} · poslovođa ${esc(p.poslovodja)} · ${esc(p.status)}, ${esc(p.faza)} · ugovoreni rok ${escd(p.rok)}</p>
       <h3>Zadaci</h3><div class="list">${p.zadaci.map((t, i) => `<div class="item"><span class="tag ${STATE[t.stanje]}">${esc(t.stanje)}</span><span>${esc(t.opis)}</span><span class="meta">${esc(t.odgovoran)} · rok ${escd(t.rok)}</span><button type="button" class="ghost small" data-ics="${i}">Podsetnik (.ics)</button></div>`).join("") || `<p class="muted">Nema zadataka.</p>`}</div>
       ${p.mejlovi_bez_odgovora.length ? `<h3>Mejlovi bez odgovora</h3><ul>${p.mejlovi_bez_odgovora.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
       <h3>Ljudi</h3><p>${p.ljudi.map((l) => `<span class="chip-s">${esc(l.ime)} <span class="muted">${esc(l.uloge.join(", "))}</span></span>`).join(" ")}</p>
@@ -509,21 +529,65 @@ async function renderGraph() {
     <svg class="graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mreža ljudi, projekata i dokumenata">
       ${links.map((l) => `<line data-a="${esc(l.a.id)}" data-b="${esc(l.b.id)}" x1="${l.a.x.toFixed(1)}" y1="${l.a.y.toFixed(1)}" x2="${l.b.x.toFixed(1)}" y2="${l.b.y.toFixed(1)}"/>`).join("")}
       ${nodes.map((n) => `<g class="n ${n.tip}" data-id="${esc(n.id)}" tabindex="0" transform="translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})"><circle r="${n.tip === "projekat" ? 15 : n.tip === "dokument" ? 8 : 10}"/><text y="${n.tip === "projekat" ? 30 : 24}" text-anchor="middle">${esc(short(n.label))}</text></g>`).join("")}</svg>
-    <p class="legend"><span class="lg projekat"></span>Projekat <span class="lg osoba"></span>Osoba <span class="lg dokument"></span>Dokument (vlasnik)</p>`;
+    <p class="muted small-print">Čvorove možeš da prevučeš; veze se rastežu i vraćaju.</p><p class="legend"><span class="lg projekat"></span>Projekat <span class="lg osoba"></span>Osoba <span class="lg dokument"></span>Dokument (vlasnik)</p>`;
   const sv = $(".graph"), near = (id) => new Set(links.flatMap((l) => (l.a.id === id ? [l.b.id] : l.b.id === id ? [l.a.id] : [])).concat(id));
   const hi = (id) => {
     const keep = id ? near(id) : null;
     sv.querySelectorAll(".n").forEach((g) => g.classList.toggle("dim", !!keep && !keep.has(g.dataset.id)));
     sv.querySelectorAll("line").forEach((l) => l.classList.toggle("dim", !!keep && !(l.dataset.a === id || l.dataset.b === id)));
   };
+  const gEl = Object.fromEntries([...sv.querySelectorAll(".n")].map((g) => [g.dataset.id, g]));
+  const lEl = [...sv.querySelectorAll("line")];
+  const paint = () => {
+    nodes.forEach((n) => gEl[n.id].setAttribute("transform", `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`));
+    links.forEach((l, i) => { lEl[i].setAttribute("x1", l.a.x.toFixed(1)); lEl[i].setAttribute("y1", l.a.y.toFixed(1)); lEl[i].setAttribute("x2", l.b.x.toFixed(1)); lEl[i].setAttribute("y2", l.b.y.toFixed(1)); });
+  };
+  // live springs while a node is dragged and for a moment after (the "elastic" settle); reduced motion = no settle
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let drag = null, frames = 0, raf = 0;
+  const tick = () => {
+    for (const { a, b } of links) {
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - 110) * 0.03;
+      a.vx += (dx / d) * f; a.vy += (dy / d) * f; b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
+    }
+    for (const a of nodes) for (const b of nodes) {
+      if (a === b) continue;
+      const dx = a.x - b.x, dy = a.y - b.y, d2 = Math.max(dx * dx + dy * dy, 30);
+      if (d2 > 40000) continue;
+      const f = 2600 / d2; a.vx += (dx / Math.sqrt(d2)) * f; a.vy += (dy / Math.sqrt(d2)) * f;
+    }
+    for (const n of nodes) {
+      if (drag && n === drag.n) { n.vx = n.vy = 0; continue; }
+      n.x = Math.max(30, Math.min(W - 30, n.x + n.vx * 0.5)); n.y = Math.max(20, Math.min(H - 20, n.y + n.vy * 0.5)); n.vx *= 0.82; n.vy *= 0.82;
+    }
+    paint();
+    raf = (drag || --frames > 0) ? requestAnimationFrame(tick) : 0;
+  };
+  const kick = (n) => { frames = calm ? 1 : n; if (!raf) raf = requestAnimationFrame(tick); };
+  const toSvg = (e) => { const p = sv.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(sv.getScreenCTM().inverse()); };
+  const open = (id, g) => {
+    if (by[id].tip === "projekat") { projView = "kartice"; renderProjects().then(() => showProject(id)); }
+    else if (by[id].tip === "dokument") openSource(id.slice(2), g);
+  };
   sv.querySelectorAll(".n").forEach((g) => {
-    g.onmouseenter = g.onfocus = () => hi(g.dataset.id); g.onmouseleave = g.onblur = () => hi(null);
-    g.onclick = g.onkeydown = (e) => {
-      if (e.type === "keydown" && e.key !== "Enter") return;
-      const id = g.dataset.id;
-      if (by[id].tip === "projekat") { projView = "kartice"; renderProjects().then(() => showProject(id)); }
-      else if (by[id].tip === "dokument") openSource(id.slice(2), g);
+    const n = by[g.dataset.id];
+    g.onmouseenter = g.onfocus = () => hi(g.dataset.id); g.onmouseleave = g.onblur = () => { if (!drag) hi(null); };
+    g.onkeydown = (e) => { if (e.key === "Enter") open(g.dataset.id, g); };
+    g.addEventListener("pointerdown", (e) => {
+      const p = toSvg(e);
+      drag = { n, ox: n.x - p.x, oy: n.y - p.y, moved: 0 }; g.setPointerCapture(e.pointerId); g.classList.add("grab"); hi(g.dataset.id); kick(1);
+    });
+    g.addEventListener("pointermove", (e) => {
+      if (!drag || drag.n !== n) return;
+      const p = toSvg(e), nx = Math.max(30, Math.min(W - 30, p.x + drag.ox)), ny = Math.max(20, Math.min(H - 20, p.y + drag.oy));
+      drag.moved += Math.abs(nx - n.x) + Math.abs(ny - n.y); n.x = nx; n.y = ny;
+    });
+    const up = () => {
+      if (!drag || drag.n !== n) return;
+      const moved = drag.moved; drag = null; g.classList.remove("grab"); hi(null); kick(90);
+      if (moved < 4) open(g.dataset.id, g);  // a click, not a drag
     };
+    g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
   });
 }
 
@@ -627,6 +691,7 @@ function initGestures() {
 
 /* ---------- public hooks ---------- */
 window.Extras = {
+  openSource, openPanel, closePanel, toast, post, plural, renderProjects, showProject, newConvo, cycleTheme,
   onQuestion, afterAnswer, afterRefused, afterBrief, afterMeeting, afterSources, afterReport,
   onHistory: updateConvo,
   onRole() { renderSaved(); updateConvo(); refreshWatch(); closePanel(); if (!$("#projekti").hidden) renderProjects(); if (!$("#uvod").hidden) renderOnboarding(); if (!$("#provera").hidden) $("#chk-out").innerHTML = ""; },
