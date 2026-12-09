@@ -10,6 +10,7 @@ into a second training set). The gate does not read it.
 Checks per question: answered (or refused when the role may not know), the expected source is cited,
 the answer contains the expected fact, and nothing from a forbidden source leaks.
 """
+import hashlib
 import json
 import os
 import sys
@@ -116,7 +117,9 @@ def main():
               "ponavljanja": repeats, "nestabilni": unstable, "otisak": local, "slucajevi": rows}
     json.dump(report, open(os.path.join(HERE, "rezultat-skriveni.json" if held_out else "rezultat.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     with open(os.path.join(HERE, "istorija.jsonl"), "a", encoding="utf-8") as f:  # trend across runs
-        f.write(json.dumps({"vreme": time.strftime("%Y-%m-%d %H:%M"), **({"skup": "skriveni"} if held_out else {}), "prolazi": passed, "ukupno": len(cases), "ponavljanja": repeats,
+        f.write(json.dumps({"vreme": time.strftime("%Y-%m-%d %H:%M"), **({"skup": "skriveni"} if held_out else {}),
+                            "skup_otisak": hashlib.sha256(json.dumps(cases, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12],
+                            "prolazi": passed, "ukupno": len(cases), "ponavljanja": repeats,
                             "nestabilni": len(unstable), "lazne_uzbune": report["lazne_uzbune"]}, ensure_ascii=False) + "\n")
     print(f"\n{passed}/{len(cases)} (x{repeats}; nestabilnih: {len(unstable)}; uz upozorenje o novijem izvoru: {report['od_toga_uz_upozorenje']}; "
           f"tačni odgovori koje je provera citata ipak označila: {report['lazne_uzbune']}/{len(answered_ok)})")

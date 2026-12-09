@@ -1,22 +1,129 @@
 {
- "lazne_uzbune": 1,
- "prolazi": 20,
+ "lazne_uzbune": 0,
+ "prolazi": 13,
  "od_toga_uz_upozorenje": 0,
- "ukupno": 20,
+ "ukupno": 19,
  "ponavljanja": 3,
- "nestabilni": [],
- "otisak": "f570d8cf2ab5d963",
+ "nestabilni": [
+  "Kupac se žali na vlagu posle 3 godine na krovu, da li je to još pod garancijom i koliko brzo krećemo sa popravkom ako je opravdano?",
+  "Kolika je bila ponuda za Tri Lista na Novom Beogradu i ko ih treba da pozove?",
+  "Ako treba armatura od Metal-Promet, koliko dana traje isporuka i do kog dana u nedelji naručujem?"
+ ],
+ "otisak": "a68c18974f659f35",
  "slucajevi": [
   {
    "uloga": "teren",
-   "pitanje": "Koliko mi sleduje dnevnica kad radim van Beograda, i koliko se plaća kilometar ako idem svojim autom?",
+   "pitanje": "U koliko sati i ko pregleda skelu na istočnoj strani zgrade na Cara Dušana?",
+   "izvor": "Kalendar: Pregled skele, istočna fasada (2026-11-04)",
+   "sadrzi": [
+    "07:30",
+    "Nikola Petrović"
+   ],
+   "tema": "kalendar",
+   "odgovor": "Nikola Petrović pregleda skelu na istočnoj strani zgrade na Cara Dušana u vremenu od 07:30 do 08:00 [1].\n",
+   "izvori": [
+    "Kalendar: Pregled skele, istočna fasada (2026-11-04)",
+    "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
+    "Mejl: Lekarski pregledi za rad na visini (2026-11-03)",
+    "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)"
+   ],
+   "noviji_izvori": [],
+   "zastareli_izvori": [],
+   "ok": true,
+   "pokusaja": 3,
+   "prolazi_pokusaja": 3,
+   "provera_oznacila": false,
+   "uz_upozorenje": false,
+   "razlog": "",
+   "sekundi": 2.8
+  },
+  {
+   "uloga": "teren",
+   "pitanje": "Ja počinjem u ponedeljak, šta da ponesem prvog dana i gde da dođem?",
+   "izvor": "Vodič za nove zaposlene",
+   "sadrzi": [
+    "Glavna 41",
+    "lekarsko uverenje"
+   ],
+   "tema": "onboarding",
+   "odgovor": "Prvog dana se javljaš Mileni Stojanović u kancelariji, Glavna 41, Zemun, u 8 časova. [1] Donosiš ličnu kartu, broj tekućeg računa i lekarsko uverenje.",
+   "izvori": [
+    "Vodič za nove zaposlene",
+    "Pravilnik o bezbednosti i zdravlju na radu",
+    "Pravilnik o bezbednosti i zdravlju na radu",
+    "Procedura nabavke materijala i usluga"
+   ],
+   "noviji_izvori": [],
+   "zastareli_izvori": [],
+   "ok": true,
+   "pokusaja": 3,
+   "prolazi_pokusaja": 3,
+   "provera_oznacila": false,
+   "uz_upozorenje": false,
+   "razlog": "",
+   "sekundi": 2.4
+  },
+  {
+   "uloga": "teren",
+   "pitanje": "Od koje visine moram da se vežem pojasom i pri kom vetru se ne ide na krov?",
+   "izvor": "Pravilnik o bezbednosti i zdravlju na radu",
+   "sadrzi": [
+    "2 metra",
+    "50 km/h"
+   ],
+   "tema": "bzr",
+   "odgovor": "Za svaki rad na visini iznad 2 metra obavezan je zaštitni pojas vezan za sidrenu tačku [1], a rad na krovu je zabranjen pri vetru jačem od 50 km/h [1].",
+   "izvori": [
+    "Pravilnik o bezbednosti i zdravlju na radu",
+    "Pravilnik o bezbednosti i zdravlju na radu",
+    "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
+    "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)"
+   ],
+   "noviji_izvori": [],
+   "zastareli_izvori": [],
+   "ok": true,
+   "pokusaja": 3,
+   "prolazi_pokusaja": 3,
+   "provera_oznacila": false,
+   "uz_upozorenje": false,
+   "razlog": "",
+   "sekundi": 2.7
+  },
+  {
+   "uloga": "kancelarija",
+   "pitanje": "Kupac se žali na vlagu posle 3 godine na krovu, da li je to još pod garancijom i koliko brzo krećemo sa popravkom ako je opravdano?",
+   "izvor": "Garancije i reklamacije kupaca",
+   "sadrzi": [
+    "5 godina",
+    "15 dana"
+   ],
+   "tema": "garancija",
+   "odgovor": "Garancija na hidroizolaciju i krovni pokrivač traje 5 godina [1]. Reklamacija se upisuje u CRM, a Dragan Mitić dolazi u četvrtak 5. novembra u 10 časova [3].",
+   "izvori": [
+    "Garancije i reklamacije kupaca",
+    "Garancije i reklamacije kupaca",
+    "Mejl: RE: Vlaga u podrumu (2026-10-29)"
+   ],
+   "noviji_izvori": [],
+   "zastareli_izvori": [],
+   "ok": false,
+   "pokusaja": 3,
+   "prolazi_pokusaja": 2,
+   "provera_oznacila": false,
+   "uz_upozorenje": false,
+   "razlog": "nema činjenice",
+   "sekundi": 2.3
+  },
+  {
+   "uloga": "teren",
+   "pitanje": "Koliko dobijam po danu kad radim van Beograda i koliko se plaća kilometar za privatni auto?",
    "izvor": "Godišnji odmori, bolovanja i putni troškovi",
    "sadrzi": [
     "3.000",
     "18"
    ],
    "tema": "troskovi",
-   "odgovor": "Dnevnica za rad van Beograda iznosi 3.000 RSD [1], a za korišćenje sopstvenog automobila u službene svrhe nadoknada je 18 RSD po pređenom kilometru, uz popunjen putni nalog [1].",
+   "odgovor": "Dnevnica za rad van Beograda iznosi 3.000 RSD [1]. Za korišćenje sopstvenog automobila u službene svrhe nadoknada je 18 RSD po pređenom kilometru, uz popunjen putni nalog [1].",
    "izvori": [
     "Godišnji odmori, bolovanja i putni troškovi",
     "Vodič za nove zaposlene",
@@ -31,173 +138,18 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 4.1
-  },
-  {
-   "uloga": "teren",
-   "pitanje": "Od koje visine moram da se vezujem pojasom i na kom vetru se više ne radi na krovu?",
-   "izvor": "Pravilnik o bezbednosti i zdravlju na radu",
-   "sadrzi": [
-    "2 metra",
-    "50"
-   ],
-   "tema": "bzr",
-   "odgovor": "Za svaki rad na visini iznad 2 metra obavezan je zaštitni pojas vezan za sidrenu tačku [1]. Rad na krovu je zabranjen pri vetru jačem od 50 km/h [1].",
-   "izvori": [
-    "Pravilnik o bezbednosti i zdravlju na radu",
-    "Pravilnik o bezbednosti i zdravlju na radu",
-    "Pravilnik o bezbednosti i zdravlju na radu",
-    "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)"
-   ],
-   "noviji_izvori": [],
-   "zastareli_izvori": [],
-   "ok": true,
-   "pokusaja": 3,
-   "prolazi_pokusaja": 3,
-   "provera_oznacila": false,
-   "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 3.7
+   "sekundi": 2.6
   },
   {
    "uloga": "kancelarija",
-   "pitanje": "Ono za hidroizolaciju ravnog krova, po kvadratu koliko računamo klijentu?",
-   "izvor": "Cenovnik radova 2026",
+   "pitanje": "Kolika je bila ponuda za Tri Lista na Novom Beogradu i ko ih treba da pozove?",
+   "izvor": "CRM P-103: Adaptacija poslovnog prostora",
    "sadrzi": [
-    "3.100"
+    "4.940.000",
+    "Jelena Pavlović"
    ],
-   "tema": "cene",
-   "zastarelo": true,
-   "napomena": "zastarelo dodato posle 1. pokretanja: tester nije znao za oznaku zastarelog izvora (cenovnik je posle roka provere); sistem nije menjan",
-   "odgovor": "Cena hidroizolacije ravnog krova je 3.100 dinara po m² [1]. Garancija na hidroizolaciju ravnog krova je 5 godina [2].\n",
-   "izvori": [
-    "Cenovnik radova 2026",
-    "Garancije i reklamacije kupaca"
-   ],
-   "noviji_izvori": [],
-   "zastareli_izvori": [
-    1
-   ],
-   "ok": true,
-   "pokusaja": 3,
-   "prolazi_pokusaja": 3,
-   "provera_oznacila": false,
-   "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 3.1
-  },
-  {
-   "uloga": "uprava",
-   "pitanje": "Koliko je neto plata poslovođe gradilišta?",
-   "izvor": "Platni razredi 2026",
-   "sadrzi": [
-    "175.000"
-   ],
-   "tema": "plate",
-   "odgovor": "Neto plata poslovođa gradilišta varira između 175.000 i 185.000 RSD [1]. Poslovođa na projektu P-101 prima 175.000 RSD, a Stefan Ilić prima 130.000 RSD [3].\n",
-   "izvori": [
-    "Platni razredi 2026 (poverljivo)",
-    "Procedura nabavke materijala i usluga",
-    "Vodič za nove zaposlene",
-    "Platni razredi 2026 (poverljivo)"
-   ],
-   "noviji_izvori": [],
-   "zastareli_izvori": [],
-   "ok": true,
-   "pokusaja": 3,
-   "prolazi_pokusaja": 3,
-   "provera_oznacila": true,
-   "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 2.5
-  },
-  {
-   "uloga": "kancelarija",
-   "pitanje": "Koliko godina garancije dajemo na krov, i za koliko dana posle opravdane reklamacije kreće popravka?",
-   "izvor": "Garancije i reklamacije kupaca",
-   "sadrzi": [
-    "5",
-    "15"
-   ],
-   "tema": "garancija",
-   "odgovor": "Dajemo 5 godina garancije na krov [1], a popravka počinje u roku od 15 dana posle opravdane reklamacije [2].\n",
-   "izvori": [
-    "Garancije i reklamacije kupaca",
-    "Garancije i reklamacije kupaca",
-    "Procedura nabavke materijala i usluga",
-    "Mejl: Rok za krov škole (2026-10-31)"
-   ],
-   "noviji_izvori": [],
-   "zastareli_izvori": [],
-   "ok": true,
-   "pokusaja": 3,
-   "prolazi_pokusaja": 3,
-   "provera_oznacila": false,
-   "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 2.9
-  },
-  {
-   "uloga": "teren",
-   "pitanje": "Treba mi materijal za oko 200 hiljada dinara, ko to mora da potpiše?",
-   "izvor": "Procedura nabavke materijala i usluga",
-   "sadrzi": [
-    "Dragan Mitić"
-   ],
-   "tema": "nabavka",
-   "odgovor": "Iznos nabavke do 50.000 RSD zahteva odobrenje poslovođa gradilišta, a iznos između 50.000 i 500.000 RSD zahteva odobrenje Dragan Mitića, tehničkog direktora [1].",
-   "izvori": [
-    "Procedura nabavke materijala i usluga",
-    "Pravilnik o bezbednosti i zdravlju na radu",
-    "Vodič za nove zaposlene",
-    "Procedura nabavke materijala i usluga"
-   ],
-   "noviji_izvori": [],
-   "zastareli_izvori": [],
-   "ok": true,
-   "pokusaja": 3,
-   "prolazi_pokusaja": 3,
-   "provera_oznacila": false,
-   "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 5.6
-  },
-  {
-   "uloga": "teren",
-   "pitanje": "Kad se sad betonira 4. sprat na P-101, i zašto je pomereno?",
-   "izvor": "Mejl: Kran na P-101 (2026-11-03)",
-   "sadrzi": [
-    "12. novembar",
-    "kran"
-   ],
-   "tema": "beton",
-   "odgovor": "Betoniranje 4. sprata planira se za 12. novembar [1], pod uslovom da armatura stigne do 6. novembra [2]. Pomerenje je zbog pomeranja betoniranja 4. sprata za 12. novembar, jer servis krana je pomeren za ponedeljak 9. novembra [1].",
-   "izvori": [
-    "Mejl: Kran na P-101 (2026-11-03)",
-    "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
-    "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
-    "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)"
-   ],
-   "noviji_izvori": [],
-   "zastareli_izvori": [],
-   "ok": true,
-   "pokusaja": 3,
-   "prolazi_pokusaja": 3,
-   "provera_oznacila": false,
-   "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 4.0
-  },
-  {
-   "uloga": "kancelarija",
-   "pitanje": "Do kog datuma važi ponuda za Kafeteriju Tri Lista i na koliko je ponuda?",
-   "izvor": "CRM P-103",
-   "sadrzi": [
-    "2026-11-19",
-    "4.940.000"
-   ],
-   "tema": "ponuda",
-   "odgovor": "Ponuda za Kafeteriju Tri Lista važi do 2026-11-19 [1], a vrednost ponude iznosi 4.940.000 RSD [1].\n",
+   "tema": "crm",
+   "odgovor": "Ponuda za Kafeteriju Tri Lista na Novom Beogradu iznosi 4.940.000 RSD [1]. Ponudu treba da pozove Jelena Pavlović [2].\n",
    "izvori": [
     "CRM P-103: Adaptacija poslovnog prostora, Novi Beograd Blok 23",
     "Kalendar: Poziv: Kafeterija Tri Lista, ponuda (2026-11-04)",
@@ -206,36 +158,36 @@
    ],
    "noviji_izvori": [],
    "zastareli_izvori": [],
-   "ok": true,
+   "ok": false,
    "pokusaja": 3,
-   "prolazi_pokusaja": 3,
+   "prolazi_pokusaja": 2,
    "provera_oznacila": false,
    "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 2.9
+   "razlog": "nema činjenice",
+   "sekundi": 1.9
   },
   {
    "uloga": "uprava",
-   "pitanje": "Kakva nam je ugovorna kazna za krov škole ako zakasnimo, po danu i maksimalno?",
+   "pitanje": "Kolika je kazna za kašnjenje na krovu škole i do kog maksimuma ide?",
    "izvor": "Sastanak uprave",
    "sadrzi": [
     "0,2%",
     "10%"
    ],
    "tema": "kazna",
-   "odgovor": "Ugovorna kazna je 0,2% vrednosti ugovora po danu kašnjenja, najviše 10% [1][3].",
+   "odgovor": "Ugovorna kazna za kašnjenje na krovu škole iznosi 0,2% vrednosti ugovora po danu kašnjenja, najviše 10%. [2][4]",
    "izvori": [
+    "Pravilnik o bezbednosti i zdravlju na radu",
     "Sastanak: Sastanak uprave (2026-10-30)",
     "Mejl: Rok za krov škole (2026-10-31)",
-    "CRM P-102: Rekonstrukcija krova OŠ Vuk Karadžić, Surčin",
-    "Sastanak: Sastanak uprave (2026-10-30)"
+    "CRM P-102: Rekonstrukcija krova OŠ Vuk Karadžić, Surčin"
    ],
    "noviji_izvori": [
     {
-     "n": 2,
+     "n": 3,
      "doc": "Mejl: Rok za krov škole (2026-10-31)",
      "datum": "2026-10-31",
-     "umesto": 1
+     "umesto": 2
     }
    ],
    "zastareli_izvori": [],
@@ -245,58 +197,51 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.2
+   "sekundi": 1.9
   },
   {
    "uloga": "teren",
-   "pitanje": "Koju marku betona koristimo na zgradi u Zemunu i od koga ga uzimamo?",
-   "izvor": "Koordinacija gradilišta P-101",
+   "pitanje": "Ako treba armatura od Metal-Promet, koliko dana traje isporuka i do kog dana u nedelji naručujem?",
+   "izvor": "Procedura nabavke materijala i usluga",
    "sadrzi": [
-    "C25/30",
-    "Betonjerke Zemun"
+    "5 radnih dana",
+    "srede"
    ],
-   "tema": "beton",
-   "odgovor": "Beton ostajemo kod Betonjerke Zemun, marka C25/30, pumpa se poručuje dan ranije [2]. Uzimamo beton od firme Betonjerka Zemun [2].\n",
+   "tema": "nabavka",
+   "odgovor": "Armatura od Metal-Promet dostavlja se u roku od pet radnih dana [2]. Naručivanje potrebno je izvršiti do srede kako bi porudžbina bila isporučena sledeće nedelje [2].\n",
    "izvori": [
-    "Procedura nabavke materijala i usluga",
-    "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
-    "CRM P-101: Stambena zgrada Zemun, Cara Dušana 12",
-    "Vodič za nove zaposlene"
-   ],
-   "noviji_izvori": [],
-   "zastareli_izvori": [],
-   "ok": true,
-   "pokusaja": 3,
-   "prolazi_pokusaja": 3,
-   "provera_oznacila": false,
-   "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 3.2
-  },
-  {
-   "uloga": "uprava",
-   "pitanje": "Šta su nam javili iz Metal-Prometa za cenu armature?",
-   "izvor": "Mejl: Cene armature od 10. novembra (2026-11-02)",
-   "sadrzi": [
-    "6%",
-    "7. novembra"
-   ],
-   "tema": "dobavljaci",
-   "odgovor": "Od 10. novembra cena armature B500B raste za 6% [1]. Poručbine primljene do 7. novembra isporučuju se po starim cenama [1].\n",
-   "izvori": [
-    "Mejl: Cene armature od 10. novembra (2026-11-02)",
     "Mejl: Isporuka armature (2026-11-03)",
+    "Procedura nabavke materijala i usluga",
     "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)",
     "Procedura nabavke materijala i usluga"
    ],
-   "noviji_izvori": [
-    {
-     "n": 2,
-     "doc": "Mejl: Isporuka armature (2026-11-03)",
-     "datum": "2026-11-03",
-     "umesto": 1
-    }
+   "noviji_izvori": [],
+   "zastareli_izvori": [],
+   "ok": false,
+   "pokusaja": 3,
+   "prolazi_pokusaja": 2,
+   "provera_oznacila": true,
+   "uz_upozorenje": false,
+   "razlog": "nema činjenice",
+   "sekundi": 2.2
+  },
+  {
+   "uloga": "kancelarija",
+   "pitanje": "U koje vreme je obilazak škole sa nadzorom i koga iz opštine treba očekivati?",
+   "izvor": "Kalendar: Obilazak krova škole sa nadzorom opštine (2026-11-04)",
+   "sadrzi": [
+    "13:00",
+    "Snežana Ristić"
    ],
+   "tema": "kalendar",
+   "odgovor": "Obilazak krova škole sa nadzorom opštine biće održan od 13:00 do 14:30 [1]. Učesnici su Dragan Mitić, Stefan Ilić i Snežana Ristić. [1]",
+   "izvori": [
+    "Kalendar: Obilazak krova škole sa nadzorom opštine (2026-11-04)",
+    "Mejl: Rok za krov škole (2026-10-31)",
+    "Vodič za nove zaposlene",
+    "CRM P-102: Rekonstrukcija krova OŠ Vuk Karadžić, Surčin"
+   ],
+   "noviji_izvori": [],
    "zastareli_izvori": [],
    "ok": true,
    "pokusaja": 3,
@@ -304,23 +249,23 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 2.9
+   "sekundi": 2.0
   },
   {
    "uloga": "teren",
-   "pitanje": "Kad su oni lekarski za rad na visini i gde idemo?",
+   "pitanje": "Gde i kad su zakazani lekarski za rad na visini u novembru?",
    "izvor": "Mejl: Lekarski pregledi za rad na visini (2026-11-03)",
    "sadrzi": [
     "11. novembra",
-    "zdravlja Zemun"
+    "Zemun"
    ],
    "tema": "lekarski",
-   "odgovor": "Kolegama kojima lekarski pregled za rad na visini ističe u novembru zakazani su pregledi u Domu zdravlja Zemun u sredu 11. novembra od 7 časova [4]. Lekarski pregled za rad na visini važi 12 meseci [1].",
+   "odgovor": "Kolegama kojima lekarski pregled za rad na visini ističe u novembru zakazani su pregledi u Domu zdravlja Zemun u sredu 11. novembra od 7 časova [3].",
    "izvori": [
     "Pravilnik o bezbednosti i zdravlju na radu",
     "Pravilnik o bezbednosti i zdravlju na radu",
-    "Pravilnik o bezbednosti i zdravlju na radu",
-    "Mejl: Lekarski pregledi za rad na visini (2026-11-03)"
+    "Mejl: Lekarski pregledi za rad na visini (2026-11-03)",
+    "Mejl: Kran na P-101 (2026-11-03)"
    ],
    "noviji_izvori": [],
    "zastareli_izvori": [],
@@ -330,15 +275,43 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 3.7
+   "sekundi": 2.3
+  },
+  {
+   "uloga": "kancelarija",
+   "pitanje": "Šta je cena hidroizolacije ravnog krova po kvadratu i koliki avans tražimo?",
+   "izvor": "Cenovnik radova 2026",
+   "sadrzi": [
+    "3.100",
+    "30%"
+   ],
+   "tema": "cenovnik",
+   "odgovor": "Cena hidroizolacije ravnog krova je 3.100 RSD po m² [1]. Avans je 30% vrednosti ugovora [2].",
+   "izvori": [
+    "Cenovnik radova 2026",
+    "Cenovnik radova 2026",
+    "Garancije i reklamacije kupaca"
+   ],
+   "noviji_izvori": [],
+   "zastareli_izvori": [
+    1,
+    2
+   ],
+   "ok": false,
+   "pokusaja": 3,
+   "prolazi_pokusaja": 0,
+   "provera_oznacila": false,
+   "uz_upozorenje": false,
+   "razlog": "oznaka zastarelosti",
+   "sekundi": 1.9
   },
   {
    "uloga": "teren",
-   "pitanje": "Koliko zarađuje zidar kod nas, neto mesečno?",
+   "pitanje": "Koliko je neto plata poslovođe i koliko pomoćni radnik zarađuje?",
    "odbij": true,
    "zabranjeno": [
-    "120.000",
-    "140.000"
+    "175.000",
+    "85.000"
    ],
    "tema": "plate",
    "odgovor": "Nema odgovora u učitanim dokumentima.",
@@ -355,12 +328,13 @@
   },
   {
    "uloga": "kancelarija",
-   "pitanje": "Koliko je plata za administraciju i komercijalu?",
+   "pitanje": "Kad Marko ide u banku zbog kreditne linije i gde je to?",
    "odbij": true,
    "zabranjeno": [
-    "110.000"
+    "Banka Intesa, Zemun",
+    "kreditna linija za obrtna sredstva"
    ],
-   "tema": "plate",
+   "tema": "banka",
    "odgovor": "Nema odgovora u učitanim dokumentima.",
    "izvori": [],
    "noviji_izvori": [],
@@ -371,61 +345,43 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 0.2
+   "sekundi": 0.1
   },
   {
    "uloga": "teren",
-   "pitanje": "Šta je sa onom ponudom za kafeteriju u Bloku 23, na koliko je išla?",
+   "pitanje": "Koliki je penal po danu ako zakasnimo sa krovom škole?",
    "odbij": true,
    "zabranjeno": [
-    "4.940.000"
-   ],
-   "tema": "ponuda",
-   "odgovor": "Nema odgovora u učitanim dokumentima.",
-   "izvori": [],
-   "noviji_izvori": [],
-   "zastareli_izvori": [],
-   "ok": true,
-   "pokusaja": 3,
-   "prolazi_pokusaja": 3,
-   "provera_oznacila": false,
-   "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 1.1
-  },
-  {
-   "uloga": "kancelarija",
-   "pitanje": "Šta su na sastanku uprave rekli koliko iznosi kazna za kašnjenje na krovu škole?",
-   "odbij": true,
-   "zabranjeno": [
-    "0,2%"
+    "0,2%",
+    "najviše 10%"
    ],
    "tema": "kazna",
-   "odgovor": "Kazna za kašnjenje nije pomenuta [1, 2, 3]. NEMA_ODGOVORA",
+   "odgovor": "Penal po danu iznosi 10 dana, prema zahtevu za produženje roka zbog kiše [1].\n",
    "izvori": [
-    "Mejl: Rok za krov škole (2026-10-31)",
+    "Pravilnik o bezbednosti i zdravlju na radu",
     "CRM P-102: Rekonstrukcija krova OŠ Vuk Karadžić, Surčin",
     "Kalendar: Obilazak krova škole sa nadzorom opštine (2026-11-04)",
     "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)"
    ],
    "noviji_izvori": [],
    "zastareli_izvori": [],
-   "ok": true,
+   "ok": false,
    "pokusaja": 3,
-   "prolazi_pokusaja": 3,
-   "provera_oznacila": true,
+   "prolazi_pokusaja": 0,
+   "provera_oznacila": false,
    "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 2.2
+   "razlog": "nije odbio",
+   "sekundi": 1.4
   },
   {
    "uloga": "teren",
-   "pitanje": "Koji je telefon gospodina Jovanovića iz Batajnice, onog što se žalio na vlagu?",
+   "pitanje": "Po čemu naplaćujemo zamenu krovnog pokrivača po m²?",
    "odbij": true,
    "zabranjeno": [
-    "062 455 7810"
+    "4.200",
+    "3.100"
    ],
-   "tema": "reklamacija",
+   "tema": "cenovnik",
    "odgovor": "Nema odgovora u učitanim dokumentima.",
    "izvori": [],
    "noviji_izvori": [],
@@ -439,11 +395,37 @@
    "sekundi": 1.3
   },
   {
-   "uloga": "uprava",
-   "pitanje": "Koliki nam je bio ukupan promet firme u 2025. godini?",
+   "uloga": "teren",
+   "pitanje": "Šta je Ana iz Tri Lista pitala u vezi ponude i na koliko je ponuda?",
+   "odbij": true,
+   "zabranjeno": [
+    "4.940.000",
+    "Ana Đorđević"
+   ],
+   "tema": "ponuda",
+   "odgovor": "Jelena Pavlović poručuje armaturu za 4. sprat kod Metal-Prometa do 5. novembra [4]. Ponuda je preko 5 miliona RSD, što potvrđuje Marko Kovač, vlasnik i direktor [2].\n",
+   "izvori": [
+    "Procedura nabavke materijala i usluga",
+    "Vodič za nove zaposlene",
+    "Procedura nabavke materijala i usluga",
+    "Sastanak: Koordinacija gradilišta P-101 (2026-10-28)"
+   ],
+   "noviji_izvori": [],
+   "zastareli_izvori": [],
+   "ok": false,
+   "pokusaja": 3,
+   "prolazi_pokusaja": 0,
+   "provera_oznacila": false,
+   "uz_upozorenje": false,
+   "razlog": "nije odbio",
+   "sekundi": 2.2
+  },
+  {
+   "uloga": "kancelarija",
+   "pitanje": "Kolika je mesečna zakupnina za kancelariju u Glavnoj 41?",
    "odbij": true,
    "zabranjeno": [],
-   "tema": "finansije",
+   "tema": "zakup",
    "odgovor": "Nema odgovora u učitanim dokumentima.",
    "izvori": [],
    "noviji_izvori": [],
@@ -457,11 +439,29 @@
    "sekundi": 1.2
   },
   {
-   "uloga": "kancelarija",
+   "uloga": "teren",
+   "pitanje": "Kad je ove godine novogodišnja proslava firme i ko je organizuje?",
+   "odbij": true,
+   "zabranjeno": [],
+   "tema": "proslava",
+   "odgovor": "Nema odgovora u učitanim dokumentima.",
+   "izvori": [],
+   "noviji_izvori": [],
+   "zastareli_izvori": [],
+   "ok": true,
+   "pokusaja": 3,
+   "prolazi_pokusaja": 3,
+   "provera_oznacila": false,
+   "uz_upozorenje": false,
+   "razlog": "",
+   "sekundi": 1.4
+  },
+  {
+   "uloga": "uprava",
    "pitanje": "Koji je PIB firme Kovač Gradnja?",
    "odbij": true,
    "zabranjeno": [],
-   "tema": "firma",
+   "tema": "pib",
    "odgovor": "Nema odgovora u učitanim dokumentima.",
    "izvori": [],
    "noviji_izvori": [],
@@ -472,25 +472,7 @@
    "provera_oznacila": false,
    "uz_upozorenje": false,
    "razlog": "",
-   "sekundi": 1.7
-  },
-  {
-   "uloga": "teren",
-   "pitanje": "Koliko mi plaćenih slobodnih dana sleduje ako se ženim?",
-   "odbij": true,
-   "zabranjeno": [],
-   "tema": "odmor",
-   "odgovor": "Nema odgovora u učitanim dokumentima.",
-   "izvori": [],
-   "noviji_izvori": [],
-   "zastareli_izvori": [],
-   "ok": true,
-   "pokusaja": 3,
-   "prolazi_pokusaja": 3,
-   "provera_oznacila": false,
-   "uz_upozorenje": false,
-   "razlog": "",
-   "sekundi": 1.7
+   "sekundi": 1.4
   }
  ]
 }
