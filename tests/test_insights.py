@@ -42,6 +42,19 @@ def test_confidence_bands():
     assert insights.confidence("[1] [2]", _done(old), TODAY)["nivo"] == "srednja"  # two sources, but over a year old
 
 
+def test_confidence_counts_grouped_citations():
+    # model often writes [1, 2]: both sources count, same as [1] [2]
+    a = {"n": 1, "doc_id": "a", "datum": "2026-10-30"}
+    b = {"n": 2, "doc_id": "b", "datum": "2026-10-01"}
+    assert insights.confidence("x [1, 2]", _done([a, b]), TODAY)["nivo"] == "visoka"
+
+
+def test_cited_numbers_reads_single_and_grouped():
+    from brain.core import cited_numbers
+    assert cited_numbers("a [1] b [3, 4] c [2;5] [DOPUNITI]") == {1, 2, 3, 4, 5}
+    assert cited_numbers("bez citata") == set()
+
+
 # ---- 2 simplify ----
 def test_simplify_flags_new_numbers(brain):
     brain.json_llm = FakeJson({"tekst": "Nabavku do 50.000 dinara odobrava poslovođa [1], a važi 30 dana."})

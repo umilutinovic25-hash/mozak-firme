@@ -123,6 +123,7 @@ function setRole(r) {
   if (!$("#praznine").hidden) loadGaps();
   if (!$("#izvestaj").hidden) loadReport();
   window.Extras?.onRole(r);
+  window.Agent?.reset?.();  // razgovor u ćošku ne sme da nosi odgovore prethodne uloge
 }
 
 function setTab(t, focusInput = true) {
@@ -180,19 +181,72 @@ async function ask(q, opts = {}) {
     window.Ux?.idle(a);
   }
 }
-window.App = { ask, api, stop: () => askCtl?.abort(), isBusy: () => busy, role: () => role, total: () => totalSources };
+window.App = { ask, api, authed, setTab, primeri: () => PRIMERI[role] || [], stop: () => askCtl?.abort(), isBusy: () => busy, role: () => role, total: () => totalSources };
 
 // while the answer streams, [n] already shows as a citation chip (not clickable until the answer is checked)
 function liveHtml(text) {
-  return esc(text).replace(/\[(\d+)\]/g, (_, n) => `<span class="cite live">${n}</span>`);
+  return esc(text).replace(CITE_RX, (_, ns) => citeNums(ns).map((n) => `<span class="cite live">${n}</span>`).join(""));
 }
 
-// the source sentence that supports the claim (server-computed span), everything escaped
-function highlight(text, span) {
-  if (!span) return esc(text);
-  const [a, z] = span;
-  return `${esc(text.slice(0, a))}<mark class="hl">${esc(text.slice(a, z))}</mark>${esc(text.slice(z))}`;
+// Dokumenti su markdown: naslovi, liste i tabele se prikazuju kao takvi, sve ostalo je escape-ovan tekst.
+// Istaknuti deo [a, z) stiže kao par oznaka \u0001…\u0002 i deli se po ćelijama/redovima da HTML ostane ispravan.
+// [3] i [3, 4]: svaki broj postaje svoja oznaka citata
+const CITE_RX = /\[(\d+(?:\s*[,;]\s*\d+)*)\]/g;  // isto kao DocuMind verify._CITE
+const citeNums = (ns) => ns.split(/[,;]/).map((n) => n.trim());
+const MK_OPEN = "\u0001", MK_CLOSE = "\u0002";
+function md(raw, span, markId) {
+  let src = String(raw ?? "").replace(/[\u0001-\u0004]/g, "");
+  if (span) src = src.slice(0, span[0]) + MK_OPEN + src.slice(span[0], span[1]) + MK_CLOSE + src.slice(span[1]);
+  const st = { open: false, first: true };
+  const inl = (t) => {
+    let out = st.open ? `<mark class="hl">` : "";
+    // **podebljano** pre deljenja po oznakama, pa oznaka istaknutog može da padne i unutar njega
+    const bolded = esc(t).replace(/\*\*([^*]+?)\*\*/g, "\u0003$1\u0004");
+    for (const part of bolded.split(/([\u0001\u0002])/)) {
+      if (part === MK_OPEN) { out += `<mark class="hl"${st.first && markId ? ` id="${markId}"` : ""}>`; st.open = true; st.first = false; }
+      else if (part === MK_CLOSE) { if (st.open) out += "</mark>"; st.open = false; }
+      else out += part.replace(/\u0003/g, "<strong>").replace(/\u0004/g, "</strong>");
+    }
+    return st.open ? out + "</mark>" : out;
+  };
+  const cells = (l) => {  // ivične „|“ se skidaju i kad oznaka istaknutog stoji pre/posle njih
+    const m = /^([\u0001\u0002]*)\s*\|?([\s\S]*?)\|?\s*([\u0001\u0002]*)$/.exec(l.trim());
+    return (m[1] + m[2] + m[3]).split("|").map((c) => c.replace(/^([\u0001\u0002]*)\s+/, "$1").replace(/\s+([\u0001\u0002]*)$/, "$1"));
+  };
+  const isSep = (l) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l.replace(/[\u0001\u0002]/g, ""));
+  const lines = src.split("\n"), html = [];
+  for (let i = 0; i < lines.length; ) {
+    const l = lines[i], bare = l.replace(/[\u0001\u0002]/g, "");
+    if (/^\s*\|/.test(bare)) {
+      const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i].replace(/[\u0001\u0002]/g, ""))) rows.push(lines[i++]);
+      const head = rows.length > 1 && isSep(rows[1]);
+      const body = rows.filter((r, k) => !(head && k === 1) && !isSep(r));
+      const pre = rows.filter(isSep).map((r) => inl(r.replace(/[^\u0001\u0002]/g, ""))).join("");  // oznaka koja je pala na red sa crticama
+      html.push(`<div class="md-table"><table>${body.map((r, k) => `<tr>${cells(r).map((c) => (head && k === 0 ? `<th>${inl(c.trim())}</th>` : `<td>${inl(c.trim())}</td>`)).join("")}</tr>`).join("")}</table>${pre}</div>`);
+      continue;
+    }
+    const h = /^(#{1,4})\s+(.*)$/.exec(bare);
+    if (h) { html.push(`<p class="md-h md-h${h[1].length}">${inl(l.replace(/^(\s*[\u0001\u0002]*)\s*#{1,4}\s+/, "$1"))}</p>`); i++; continue; }
+    if (/^\s*([-*]|\d+[.)])\s+/.test(bare)) {
+      const items = [];
+      while (i < lines.length && /^\s*([-*]|\d+[.)])\s+/.test(lines[i].replace(/[\u0001\u0002]/g, ""))) items.push(lines[i++].replace(/^(\s*[\u0001\u0002]*)\s*([-*]|\d+[.)])\s+/, "$1"));
+      html.push(`<ul class="md-list">${items.map((t) => `<li>${inl(t)}</li>`).join("")}</ul>`);
+      continue;
+    }
+    if (!bare.trim()) { if (/[\u0001\u0002]/.test(l)) html.push(inl(l.trim())); i++; continue; }
+    const para = [];
+    while (i < lines.length) {
+      const b = lines[i].replace(/[\u0001\u0002]/g, "");
+      if (!b.trim() || /^\s*(\||#{1,4}\s|[-*]\s|\d+[.)]\s)/.test(b)) break;
+      para.push(lines[i++]);
+    }
+    html.push(`<p class="md-p">${para.map(inl).join("<br>")}</p>`);
+  }
+  return html.join("");
 }
+// the source sentence that supports the claim (server-computed span), rendered as markdown
+function highlight(text, span) { return md(text, span); }
 
 function feedback(el, qid) {
   if (!qid) return;
@@ -232,7 +286,7 @@ function renderAnswer(el, text, done, q) {
   const v = done.verification || {};
   const weak = new Set(v.invalid_citations || []);
   (v.checks || []).forEach((c) => { if (!c.supported) c.cites.forEach((n) => weak.add(n)); });
-  const html = esc(text).replace(/\[(\d+)\]/g, (_, n) => `<button type="button" class="cite${weak.has(+n) ? " weak" : ""}" data-n="${n}" aria-label="Izvor ${n}">${n}</button>`);
+  const html = esc(text).replace(CITE_RX, (_, ns) => citeNums(ns).map((n) => `<button type="button" class="cite${weak.has(+n) ? " weak" : ""}" data-n="${n}" aria-label="Izvor ${n}">${n}</button>`).join(""));
   $(".text", el).innerHTML = html;
   const ok = v.checked > 0 && !v.unsupported && !(v.invalid_citations || []).length;
   el.insertAdjacentHTML("beforeend", `<span class="badge ${ok ? "ok" : "warn"}">${ok ? "Citati provereni u izvorima" : "Neki citat nije potvrđen, proveri izvor"}</span>`);
@@ -249,7 +303,7 @@ function renderAnswer(el, text, done, q) {
     return `
     <details class="src" data-ns="${g.map((x) => x.n).join(" ")}">
       <summary><span class="n">${g.map((x) => `[${x.n}]`).join(" ")}</span><span class="t">${esc(TIP[s.tip] || s.tip || "")}</span><span class="nm">${esc(s.doc)}</span>${s.datum ? `<span class="d">${escd(s.datum)}</span>` : ""}${stale ? `<span class="t stale">zastarelo</span>` : ""}</summary>
-      ${g.map((x) => `<p data-n="${x.n}">${g.length > 1 ? `<span class="pn">[${x.n}]</span> ` : ""}${highlight(x.text, x.istaknuto)}</p>`).join("")}
+      ${g.map((x) => `<div class="pass md" data-n="${x.n}">${g.length > 1 ? `<span class="pn">[${x.n}]</span>` : ""}${highlight(x.text, x.istaknuto)}</div>`).join("")}
     </details>`;
   }).join("");
   if ((done.ko_zna || []).length) {

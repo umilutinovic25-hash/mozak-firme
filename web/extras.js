@@ -15,6 +15,7 @@ const IC = {
   camera: svg('<path d="M2 5.5h2.5l1-1.5h5l1 1.5H14v7H2z"/><circle cx="8" cy="9" r="2.3"/>'),
   star: svg('<path d="M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13.1l.7-4L2.2 6.3l4-.6z"/>'),
   close: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
+  more: svg('<circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/>'),
 };
 const TABS = () => [...document.querySelectorAll(".tabs button")].filter((b) => !b.hidden).map((b) => b.dataset.tab);
 const isTyping = (el = document.activeElement) => el && (el.matches?.("input, textarea, select") || el.isContentEditable);
@@ -95,22 +96,22 @@ function closePanel() {
 }
 // the supporting sentence, found in the full text (whitespace may differ between the chunk and the document)
 function markIn(text, mark) {
-  if (!mark) return esc(text);
+  if (!mark) return md(text);
   let a = text.indexOf(mark), len = mark.length;
   if (a < 0) {
     const words = mark.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     const m = words.length ? new RegExp(words.join("\\s+")).exec(text) : null;
-    if (!m) return esc(text);
+    if (!m) return md(text);
     a = m.index; len = m[0].length;
   }
-  return `${esc(text.slice(0, a))}<mark class="hl" id="sp-mark">${esc(text.slice(a, a + len))}</mark>${esc(text.slice(a + len))}`;
+  return md(text, [a, a + len], "sp-mark");
 }
 async function openSource(id, opener, mark) {
   try {
     const d = await api(`/api/tekst/${encodeURIComponent(id)}?${q({ uloga: role })}`);
     const due = d.proveriti_do ? `<span class="${d.proveriti_do < (window.TODAY || "") ? "stale-note" : ""}">provera do ${escd(d.proveriti_do)}</span>` : "";
     openPanel(`<div class="sp-kind"><span class="tag sutra">${esc(TIP[d.tip] || d.tip)}</span>${d.datum ? `<span class="muted">${escd(d.datum)}</span>` : ""}${d.projekat ? `<span class="muted">${esc(d.projekat)}</span>` : ""}</div>
-      <h2>${esc(d.naziv)}</h2>${d.vlasnik ? `<p class="muted">Vlasnik: ${esc(d.vlasnik)} · ${due}</p>` : ""}<pre class="doc">${markIn(d.tekst, mark)}</pre>`, opener);
+      <h2>${esc(d.naziv)}</h2>${d.vlasnik ? `<p class="muted">Vlasnik: ${esc(d.vlasnik)} · ${due}</p>` : ""}<div class="doc md">${markIn(d.tekst, mark)}</div>`, opener);
     $("#sidepanel").dataset.id = id;
     $("#sp-mark")?.scrollIntoView({ block: "center" });
     window.More?.afterPanel(d, $("#sidepanel .sp-body"));
@@ -334,7 +335,8 @@ function afterBrief(box, b) {
   items.forEach((it, i) => {
     const t = b.zadaci[i];
     it.classList.add("swipe");
-    it.insertAdjacentHTML("beforeend", `<span class="acts"><button type="button" class="ghost small a-done">Urađeno</button><button type="button" class="ghost small a-snooze">Odloži do sutra</button><button type="button" class="ghost small a-ics">Podsetnik (.ics)</button></span><span class="swipe-hint l">Odloži</span><span class="swipe-hint r">Urađeno</span>`);
+    it.insertAdjacentHTML("beforeend", `<span class="acts"><button type="button" class="ghost small a-done">Urađeno</button><button type="button" class="ghost small a-snooze">Odloži do sutra</button><button type="button" class="ghost small a-ics">Podsetnik (.ics)</button></span><button type="button" class="a-more" aria-label="Radnje za zadatak" aria-expanded="false">${IC.more}</button><span class="swipe-hint l">Odloži</span><span class="swipe-hint r">Urađeno</span>`);
+    $(".a-more", it).onclick = (e) => { const open = it.classList.toggle("acts-open"); e.currentTarget.setAttribute("aria-expanded", String(open)); };
     $(".a-done", it).onclick = () => mark(i, "done"); $(".a-snooze", it).onclick = () => mark(i, "snooze");
     $(".a-ics", it).onclick = () => downloadIcs(t.opis, t.odgovoran, t.rok);
     let x0 = null, dx = 0;
@@ -470,9 +472,30 @@ function riskTag(r) {
   if (!r || !RISK[r.nivo]) return "";
   return `<span class="risk"><span class="light ${r.nivo}" aria-hidden="true"></span><span class="tag ${RISK[r.nivo][0]}">${RISK[r.nivo][1]}</span></span><span class="muted risk-why">${esc(r.razlozi.join(" · "))}</span>`;
 }
+let cardsGen = 0;  // novije crtanje liste pobeđuje: staro ne prepisuje otvoren projekat
 async function renderCards() {
+  const my = ++cardsGen;
   const ps = await api(`/api/projekti?${q({ uloga: role })}`);
-  $("#proj-body").innerHTML = `<div class="cards">${ps.map((p) => `<button type="button" class="card" data-p="${esc(p.sifra)}"><span class="tag sutra">${esc(p.sifra)}</span><strong>${esc(p.naziv)}</strong><span class="muted">${esc(p.poslovodja)} · ${esc(p.status)}</span>${riskTag(p.rizik)}</button>`).join("") || `<p class="muted">Tvoja uloga ne vidi nijedan projekat.</p>`}</div>`;
+  // detalj daje fazu, ugovoreni rok i zadatke; kartica radi i bez njega (samo kraća)
+  const det = await Promise.all(ps.map((p) => api(`/api/projekat/${encodeURIComponent(p.sifra)}?${q({ uloga: role })}`).catch(() => null)));
+  const LVL = { crveno: "Visok rizik", zuto: "Srednji rizik", zeleno: "Nizak rizik" };
+  const card = (p, d) => {
+    const open = (d?.zadaci || []).filter((t) => t.stanje !== "gotovo").sort((a, b) => String(a.rok).localeCompare(String(b.rok)));
+    const next = open[0];
+    const lvl = p.rizik?.nivo || "";
+    return `<button type="button" class="card proj ${esc(lvl)}" data-p="${esc(p.sifra)}">
+      <span class="proj-top"><span class="proj-code">${esc(p.sifra)}</span>${LVL[lvl] ? `<span class="proj-risk ${esc(lvl)}">${LVL[lvl]}</span>` : ""}</span>
+      <strong class="proj-name">${esc(p.naziv)}</strong>
+      <span class="proj-phase">${esc(d?.faza || p.status)}</span>
+      <span class="proj-facts">
+        <span><small>Sledeći rok</small>${next ? `<b class="${next.stanje === "kasni" ? "late" : ""}">${escd(next.rok)}</b><em>${esc(next.opis)}</em>` : `<b>—</b><em>nema otvorenih zadataka</em>`}</span>
+        <span><small>Ugovoreni rok</small><b>${d?.rok ? escd(d.rok) : "—"}</b><em>${esc(p.poslovodja)}</em></span>
+      </span>
+      ${p.rizik?.razlozi?.length ? `<span class="proj-why">${esc(p.rizik.razlozi.join(" · "))}</span>` : ""}
+    </button>`;
+  };
+  if (my !== cardsGen || !$("#proj-body")) return;
+  $("#proj-body").innerHTML = `<div class="cards">${ps.map((p, i) => card(p, det[i])).join("") || `<p class="muted">Tvoja uloga ne vidi nijedan projekat.</p>`}</div>`;
   $("#proj-body").querySelectorAll(".card").forEach((c) => (c.onclick = () => showProject(c.dataset.p)));
 }
 async function showProject(code) {

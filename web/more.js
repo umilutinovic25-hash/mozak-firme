@@ -154,7 +154,7 @@ wrap("onHistory", () => { if (!history.length) transcript = []; });
 /* ---------- side panel: 12 read receipts, 13 versions, 26 ask this document, 11 summary, 15 terms ---------- */
 async function afterPanel(d, body) {
   if (!body) return;
-  markTerms($("pre.doc", body));
+  markTerms($(".doc", body));
   const id = $("#sidepanel").dataset.id;
   const h2 = $("h2", body);
   makeDraggable(h2, id, d.naziv);

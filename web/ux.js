@@ -112,7 +112,7 @@
 
   /* ---------- B5 ponovo, B6 kopiraj, B3 izmeni ---------- */
   function plain(text, d) {
-    const used = [...new Set((text.match(/\[(\d+)\]/g) || []).map((x) => +x.slice(1, -1)))];
+    const used = [...new Set([...text.matchAll(/\[(\d+(?:\s*[,;]\s*\d+)*)\]/g)].flatMap((m) => m[1].split(/[,;]/).map((x) => +x.trim())))];
     const lines = used.map((n) => d.sources.find((s) => s.n === n)).filter(Boolean).map((s) => `[${s.n}] ${s.doc}${s.datum ? `, ${dmy(s.datum)}` : ""}`);
     return `${text.trim()}${lines.length ? `\n\nIzvori:\n${lines.join("\n")}` : ""}`;
   }
@@ -211,7 +211,15 @@
         ["wide", g.praznine.length, "praznina u znanju", spark(g.po_danu || [])],
         ["", String(g.procena_sati).replace(".", ","), "sati uštedeno", `${g.odgovoreno} odgovora × ${g.minuta_po_pitanju} min`],
       ];
-      box.insertAdjacentHTML("afterbegin", `<section class="bento" aria-label="Pregled za upravu">${tiles.map(([c, n, l, sub]) => `<div class="tile ${c}"><b class="num" data-n="${esc(n)}">${esc(n)}</b><span>${esc(l)}</span><small>${String(sub).startsWith("<svg") ? sub : esc(sub)}</small></div>`).join("")}</section>`);
+      // veliko polje: najrizičniji projekti (do 3), svaki vodi na svoj projekat
+      const top = [...ps].sort((a, b) => (b.rizik?.poeni || 0) - (a.rizik?.poeni || 0)).slice(0, 3);
+      const riskList = `<ul class="b-risk">${top.map((p) => `<li><button type="button" data-p="${esc(p.sifra)}"><i class="dot ${esc(p.rizik?.nivo || "")}" aria-hidden="true"></i><span class="b-code">${esc(p.sifra)}</span><span class="b-name">${esc(p.naziv)}</span><span class="b-why">${esc((p.rizik?.razlozi || []).join(" · "))}</span></button></li>`).join("")}</ul>`;
+      box.insertAdjacentHTML("afterbegin", `<section class="bento" aria-label="Pregled za upravu">${tiles.map(([c, n, l, sub], i) => `<div class="tile ${c}"><b class="num" data-n="${esc(n)}">${esc(n)}</b><span>${esc(l)}</span>${i === 0 ? riskList : `<small>${String(sub).startsWith("<svg") ? sub : esc(sub)}</small>`}</div>`).join("")}</section>`);
+      box.querySelectorAll(".b-risk [data-p]").forEach((b) => (b.onclick = async () => {
+        window.App?.setTab?.("projekti", false);  // pokreće renderProjects; sačekaj baš taj prikaz, pa otvori projekat
+        await window.Extras?.renderProjects?.();
+        window.Extras?.showProject?.(b.dataset.p);
+      }));
       box.querySelectorAll(".bento .num").forEach((b) => { const n = parseFloat(String(b.dataset.n).replace(",", ".")); if (Number.isInteger(n)) roll(b, 0, n); });
     } catch { /* bento je dodatak: brifing radi i bez njega */ }
   }
@@ -228,11 +236,11 @@
     const cards = body.querySelector(".cards"); if (!cards || body.querySelector(".gantt")) return;
     const r = role();
     let ps; try { ps = await api(`/api/projekti?uloga=${r}`); } catch { return; }
-    if (r !== role()) return;
+    if (r !== role() || !cards.isConnected) return;
     ps.forEach((p) => { const c = cards.querySelector(`.card[data-p="${CSS.escape(p.sifra)}"]`); if (c && !c.querySelector(".gauge")) c.insertAdjacentHTML("afterbegin", gauge(p)); });
     cards.querySelectorAll(".gauge .g-val").forEach((el) => el.style.setProperty("--v", el.dataset.v || 0));
     const det = (await Promise.all(ps.map((p) => api(`/api/projekat/${encodeURIComponent(p.sifra)}?uloga=${r}`).catch(() => null)))).filter(Boolean);
-    if (!det.length || body.querySelector(".gantt") || r !== role()) return;
+    if (!det.length || body.querySelector(".gantt") || r !== role() || !cards.isConnected) return;  // lista je u međuvremenu ponovo iscrtana
     const today = TODAY(), from = -7, to = 28, span = to - from;
     const pos = (iso) => ((days(today, iso) - from) / span) * 100;
     const ticks = Array.from({ length: 6 }, (_, i) => from + i * 7);
@@ -806,7 +814,7 @@
   window.Ux.done = (a, text, data, qq) => {
     prevDone(a, text, data, qq);
     const row = a.querySelector(".again-row"); if (!row) return;
-    const cited = new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => +m[1]));
+    const cited = new Set([...text.matchAll(/\[(\d+(?:\s*[,;]\s*\d+)*)\]/g)].flatMap((m) => m[1].split(/[,;]/).map((x) => +x.trim())));
     const owners = [...new Set((data?.sources || []).filter((s) => cited.has(s.n) && s.vlasnik).map((s) => s.vlasnik))];
     const who = (data?.ko_zna || []).map((k) => (typeof k === "string" ? k : k.ime || k.osoba)).filter(Boolean);
     if (data?.pitanje_id) row.insertAdjacentHTML("beforeend", `<button type="button" class="ghost small ux-fix">Javi ispravku${owners.length ? " vlasniku" : ""}</button>`);

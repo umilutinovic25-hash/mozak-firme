@@ -19,7 +19,7 @@ from app.providers import LLMError  # DocuMind
 
 from . import briefing, gaps, report
 from . import sources as src
-from .core import Brain
+from .core import Brain, cited_numbers
 
 MAX_LEN = 3500  # Telegram limit is 4096; keep room for the source list
 
@@ -39,7 +39,7 @@ def format_answer(text: str, done: dict) -> str:
     lines = [text.strip()]
     if done.get("answered"):
         srcs = done.get("sources", [])
-        cited = {int(n) for n in re.findall(r"\[(\d+)\]", text)}
+        cited = cited_numbers(text)
         shown = [s for s in srcs if s["n"] in cited] or srcs[:2]
         lines.append("")
         lines += [f"[{s['n']}] {s['doc']}" + (f" ({s['datum']})" if s.get("datum") else "") + (" ⚠️ zastarelo" if s.get("zastarelo") else "") for s in shown]

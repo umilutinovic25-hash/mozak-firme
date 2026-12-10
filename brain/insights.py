@@ -23,7 +23,7 @@ from email.utils import parseaddr, parsedate_to_datetime
 
 from . import db
 from . import sources as src
-from .core import Brain
+from .core import Brain, cited_numbers
 from .extras import ExtraError, _stamp, _text, _visible, _row
 from .gaps import _terms
 from .sources import fold
@@ -39,7 +39,7 @@ def confidence(answer: str, done: dict, today: date) -> dict:
     the citation check passed. Rules only; the reasons are shown next to the band."""
     if not done.get("answered"):
         return {"nivo": "niska", "razlozi": ["nema odgovora iz izvora"]}
-    cited_n = {int(n) for n in re.findall(r"\[(\d+)\]", answer)}
+    cited_n = cited_numbers(answer)
     cited = [s for s in done.get("sources", []) if s["n"] in cited_n]
     docs = {s["doc_id"] for s in cited}
     v = done.get("verification") or {}

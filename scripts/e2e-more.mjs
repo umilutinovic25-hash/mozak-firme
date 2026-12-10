@@ -70,8 +70,8 @@ await check("27 klik na citat otvara izvor desno sa istaknutom rečenicom", asyn
   const a = page.locator(".msg-a:not(.refused)").last();
   const before = await page.getAttribute("#sidepanel", "data-id");
   await a.locator(".text .cite").first().click();
-  await page.waitForFunction((b) => document.querySelector("#sidepanel")?.dataset.id !== b && document.querySelector("#sidepanel pre.doc"), before, { timeout: 4000 });
-  const marked = await page.locator("#sidepanel mark.hl").count();
+  await page.waitForFunction((b) => document.querySelector("#sidepanel")?.dataset.id !== b && document.querySelector("#sidepanel .doc"), before, { timeout: 4000 });
+  const marked = await page.locator("#sidepanel #sp-mark").count();  // istaknuto može da pređe više ćelija tabele; početak je jedan
   const split = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector("main")).marginRight) > 300);
   await shot("split");
   return marked === 1 && split;
@@ -100,8 +100,8 @@ await check("22 plan za nedelju u brifingu", async () => {
   return (await page.locator(".plan-day").count()) === 7;
 });
 await check("25 rizik na karticama projekata", async () => {
-  await page.click('.tabs [data-tab="projekti"]'); await page.waitForSelector(".card .risk .light"); await shot("risk");
-  return (await page.locator(".risk .light.crveno").count()) >= 1;
+  await page.click('.tabs [data-tab="projekti"]'); await page.waitForSelector(".card.proj .proj-risk"); await shot("risk");
+  return (await page.locator(".card.proj.crveno .proj-risk.crveno").count()) >= 1;
 });
 await check("24 odluke na jednom mestu", async () => {
   await page.click('.seg [data-v="odluke"]'); await page.waitForSelector("#proj-body .item"); await shot("odluke");

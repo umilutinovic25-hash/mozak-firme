@@ -5,7 +5,9 @@ Radni izgled od 10.12.2026 (Uroš: „kao prava app“, uzori Slack/Teams, Proco
 ## Raspored
 - **≥1024px:** bočna traka `.rail` (248px): firma, uloga (segmentirana kontrola), Pretraži ⌘K, alatke, navigacija sa ikonama, a u podnožju šta uloga vidi, datum i stanje sistema. Glavni deo ima lepljiv naslov stranice (`#page-title`), a sadržaj je do 880px.
 - **Izvor:** desni panel 500px (420px između 1100 i 1279px). Od 1100px deli ekran sa glavnim delom, ispod toga ga prekriva.
+- **Asistent u ćošku** (`web/agent.js`): plavo dugme sa građevinskim šlemom dole desno, zaobljen kvadrat kao oznaka firme, na svakoj kartici osim „Pitaj“, uz oblačić koji zavisi od ekrana (može da se sakrije). Panel 380px, a na telefonu se širi preko cele širine. Pita isti `/api/pitaj` uz ulogu korisnika, prikazuje citirane izvore (otvaraju se u bočnom panelu) i ima „Otvori u Pitaj“.
 - **<1024px:** zbijeno zaglavlje (firma i ikonice, uloga, pristup i datum), pa lepljivi tabovi vodoravno. Polje za pitanje je pri dnu, kao Slack composer.
+- **≤640px:** kartice su donja traka (ikona iznad kratkog naziva iz `data-short`), ista dugmad kao na računaru; sledeća stavka viri sa ivice kad ih ima više. Polje za pitanje, traka razgovora, toast i asistent stoje iznad trake (`--bnav`).
 
 ## Boje (Restrained: neutralne + jedan plavi akcenat)
 | token | svetla | tamna | uloga |
@@ -31,6 +33,12 @@ Sistemski font (`-apple-system`, Segoe UI Variable, Roboto). Osnova je 14px na r
 - Dubina: kartica ima ivicu ili senku, nikad oboje. Senka samo na plutajućim elementima (composer, panel, paleta, toast).
 - Liste (brifing, izvori, praznine) su jedna kartica sa redovima odvojenim linijom, a ne niz kartica.
 - Oznake (`.tag`): mala tonirana pločica, prvo slovo veliko.
+
+## Sadržaj dokumenata
+Izvori i bočni panel prikazuju markdown (`md()` u `app.js`): naslovi, liste, **podebljano** i tabele u okviru sa zaglavljem; sve ostalo je escape-ovano. Istaknuta rečenica je žuti marker i deli se po ćelijama tabele. Citati `[3]` i `[3, 4]` postaju po jedna oznaka za svaki broj.
+
+## Ikone
+Znak aplikacije je beli građevinski šlem na plavoj (`--accent`) podlozi: favicon, PWA ikone (`icon-192/512.png`, šlem u bezbednoj zoni za maskable) i dugme asistenta. Rizik projekta je tačka u boji uz šifru i oznaka („Visok rizik“), bez trake uz ivicu kartice.
 
 ## Pokret
 Samo funkcionalno: panel i istorija ulaze za 220ms (ease-out). Prelazi na hover traju 120–150ms. Bez ulaznih animacija po sekcijama, sjaja, reflektora, zrna, mreže i staklenog efekta. `prefers-reduced-motion` gasi i ovo.

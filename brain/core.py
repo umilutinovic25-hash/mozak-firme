@@ -17,8 +17,14 @@ from . import sources as src
 from .ranges import range_notes
 from .sources import fold
 from app.rag import Rag  # DocuMind
+from app.verify import _CITE  # DocuMind
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
+
+
+# [1], [3, 4] and [2; 5] all cite sources: the same grammar DocuMind verifies with (imported, not copied)
+def cited_numbers(text: str) -> set[int]:
+    return {int(n) for grp in _CITE.findall(text or "") for n in re.findall(r"\d+", grp)}
 
 
 class JsonLLM(Protocol):
@@ -400,7 +406,7 @@ class Brain:
                 due = m.extra.get("proveriti_do")
                 s.update(tip=m.tip, datum=m.datum, projekat=m.projekat, vlasnik=m.extra.get("vlasnik"),
                          zastarelo=bool(today and due and due < today.isoformat()), proveriti_do=due)
-        cited = {int(n) for n in re.findall(r"\[(\d+)\]", answer)}
+        cited = cited_numbers(answer)
         notes = []
         for c in (s for s in payload["sources"] if s["n"] in cited and s.get("datum")):
             for o in payload["sources"]:
