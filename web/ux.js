@@ -561,7 +561,7 @@
   function renderHist(filter = "") {
     const f = fold(filter), l = hist().filter((h) => fold(h.q).includes(f));
     const groups = {}; l.forEach((h) => (groups[group(h.t)] ||= []).push(h));
-    drawer.querySelector(".h-list").innerHTML = Object.entries(groups).map(([g, xs]) => `<li class="h-g">${esc(g)}</li>${xs.map((h) => `<li><button type="button" data-q="${esc(h.q)}"><span>${esc(h.q)}</span><small>${new Date(h.t).toLocaleTimeString("sr-Latn", { hour: "2-digit", minute: "2-digit" })} · ${h.ok ? `${h.n} izvora` : "bez odgovora"}</small></button></li>`).join("")}`).join("")
+    drawer.querySelector(".h-list").innerHTML = Object.entries(groups).map(([g, xs]) => `<li class="h-g">${esc(g)}</li>${xs.map((h) => `<li><button type="button" data-q="${esc(h.q)}"><span>${esc(h.q)}</span><small>${esc(new Date(Number(h.t) || 0).toLocaleTimeString("sr-Latn", { hour: "2-digit", minute: "2-digit" }))} · ${h.ok ? `${Number(h.n) || 0} izvora` : "bez odgovora"}</small></button></li>`).join("")}`).join("")
       || `<li class="h-empty">${filter ? "Nema pitanja sa tim rečima." : "Još nema pitanja na ovom uređaju za ovu ulogu."}</li>`;
   }
   function openHist() {
@@ -757,13 +757,29 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `mozak-firme-${new Date().toISOString().slice(0, 10)}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
+  /* uvoz prima samo poznate ključeve i proverava oblik vrednosti; red pitanja (ux:red) i praćene teme se ne uvoze,
+     da tuđi fajl ne može sam da pošalje pitanja ni da ubaci HTML */
+  const ENUMS = { "ux:velicina": ["manja", "normalna", "veca", "najveca"], "ux:gustina": ["udobno", "kompaktno"], "ux:pismo": ["lat", "cir"] };
+  function sanitize(k, raw) {
+    let v; try { v = JSON.parse(raw); } catch { v = raw; }
+    if (ENUMS[k]) return ENUMS[k].includes(v) ? JSON.stringify(v) : null;
+    if (k === "ux:kontrast" || k === "ux:glasno") return typeof v === "boolean" ? JSON.stringify(v) : null;
+    if (k === "ux:zvuk" || k === "ux:haptika") return raw === "1" || raw === "0" ? raw : null;
+    if (/^moja:(uprava|kancelarija|teren)$/.test(k)) return Array.isArray(v) ? JSON.stringify(v.filter((x) => typeof x === "string").map((x) => x.slice(0, 1000)).slice(0, 50)) : null;
+    if (/^ux:istorija:(uprava|kancelarija|teren)$/.test(k)) return Array.isArray(v) ? JSON.stringify(v.filter((h) => h && typeof h.q === "string").slice(0, 150)
+      .map((h) => ({ q: h.q.slice(0, 1000), t: Number(h.t) || 0, n: Math.max(0, Math.min(99, Number(h.n) || 0)), ok: h.ok === true }))) : null;
+    return null;
+  }
   function importData(file) {
     if (file.size > 2e6) return toast("Fajl je prevelik (najviše 2 MB).");
     file.text().then((t) => {
       let d; try { d = JSON.parse(t); } catch { return toast("To nije ispravan izvoz Mozga firme."); }
       if (d?.app !== "mozak-firme" || typeof d.podesavanja !== "object") return toast("To nije ispravan izvoz Mozga firme.");
       let n = 0;
-      for (const [k, v] of Object.entries(d.podesavanja)) if (KEYS.test(k) && typeof v === "string" && v.length < 200000) { try { localStorage.setItem(k, v); n++; } catch {} }
+      for (const [k, v] of Object.entries(d.podesavanja)) {
+        const clean = typeof v === "string" && v.length < 200000 ? sanitize(k, v) : null;
+        if (clean !== null) { try { localStorage.setItem(k, clean); n++; } catch {} }
+      }
       applyPrefs(); toast(`Uvezeno ${n} podešavanja. Osveži stranicu da se sve primeni.`);
     });
   }

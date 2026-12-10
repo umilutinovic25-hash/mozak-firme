@@ -1,10 +1,10 @@
 """Runtime records live in one SQLite file (WAL): safe when the web app, the Telegram bot and the MCP server
 write at the same time from separate processes, which the old JSONL files with in-process locks were not."""
 import json
-
-import pytest
 import multiprocessing as mp
 import os
+
+import pytest
 
 from brain import gaps, insights, security
 

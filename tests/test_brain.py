@@ -796,3 +796,19 @@ def test_common_questions_per_role_only_answered_and_not_disliked():
     # asked only once: may be one person's free text (names, salary), so it is never suggested to others
     assert "Ko vozi kran?" not in got
     assert not {"Loš odgovor", "Nema odgovora", "Plata direktora?"} & set(got)  # never another role's questions
+
+
+def test_style_retry_is_not_logged_again_so_one_person_cannot_pass_the_suggestion_gate(brain, tmp_path):
+    log = gaps.QuestionLog(str(tmp_path / "log.jsonl"))
+    c = TestClient(make_app(brain, log))
+    c.post("/api/pitaj", json={"pitanje": "Koliko zarađuje Marko Petrović?", "uloga": "teren"})
+    c.post("/api/pitaj", json={"pitanje": "Koliko zarađuje Marko Petrović?", "uloga": "teren", "stil": "kratko"})
+    assert len(log.rows()) == 1
+
+
+def test_single_pin_and_picked_sources_intersect(brain):
+    vis = sorted(brain.allowed("teren"))
+    from brain.api import scope_ids
+    assert scope_ids(vis[0], [vis[0], vis[1]]) == [vis[0]]
+    assert scope_ids(vis[0], [vis[1]]) == ["__none__"]  # pinned A and picked B: nothing, never both
+    assert scope_ids(None, [vis[1]]) == [vis[1]] and scope_ids(vis[0], []) == [vis[0]] and scope_ids(None, []) is None

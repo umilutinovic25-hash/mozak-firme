@@ -150,7 +150,8 @@ async function ask(q, opts = {}) {
   window.Ux?.start(a, q);
   let text = "";
   try {
-    const r = await fetch("/api/pitaj", authed({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pitanje: q, uloga: role, istorija: history, izvor: window.More?.askOnly()?.id || null, stil: opts.stil || null, ...(window.Ux?.scope?.() || {}) }), signal: askCtl.signal }));
+    const scope = window.Ux?.scope?.() || {};  // a retry button's style wins over a pending /kratko
+    const r = await fetch("/api/pitaj", authed({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pitanje: q, uloga: role, istorija: history, izvor: window.More?.askOnly()?.id || null, ...scope, stil: opts.stil || scope.stil || null }), signal: askCtl.signal }));
     if (!r.ok) throw new Error(`Greška ${r.status}`);
     const reader = r.body.getReader(), dec = new TextDecoder();
     let buf = "";

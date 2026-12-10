@@ -52,6 +52,14 @@ class Pitanje(BaseModel):
     projekat: str | None = Field(default=None, pattern=r"^P-\d{3}$")  # project context
 
 
+def scope_ids(pin: str | None, picked: list[str]) -> list[str] | None:
+    """The documents one question may search. "Ask this document" and @izvor chips narrow together (intersection),
+    so adding a chip never widens a pinned document. None = no narrowing by document."""
+    if pin and picked:
+        return [pin] if pin in picked else ["__none__"]
+    return [pin] if pin else (picked or None)
+
+
 # appended to the question the model sees; the log and "asked before" keep the employee's own words
 STILOVI = {"kratko": " (Odgovori kratko, u jednoj ili dve rečenice.)",
            "detaljno": " (Odgovori detaljnije, sa svim koracima i rokovima iz izvora.)",
@@ -218,7 +226,7 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
             text = []
             try:
                 for kind, payload in brain.ask(p.pitanje + STILOVI.get(p.stil or "", ""), role, [t.model_dump() for t in p.istorija], today=today(),
-                                              only=([p.izvor] if p.izvor else []) + p.izvori or None, tip=p.tip, projekat=p.projekat):
+                                              only=scope_ids(p.izvor, p.izvori), tip=p.tip, projekat=p.projekat):
                     if kind == "token":
                         text.append(payload)
                     if kind == "done":
@@ -226,7 +234,8 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
                         payload["pouzdanost"] = insights.confidence("".join(text), payload, today())
                         payload["ranije"] = earlier
                         payload["samo_izvor"] = p.izvor
-                    if kind == "done" and not is_eval:  # eval traffic must not pose as employee questions
+                    # eval traffic must not pose as employee questions; a style retry repeats a question already logged
+                    if kind == "done" and not is_eval and not p.stil:
                         stamps = {s["doc"]: extras._stamp(brain.meta[s["doc_id"]]) for s in payload["sources"] if s["doc_id"] in brain.meta}
                         payload["pitanje_id"] = log.record(p.pitanje, role, payload["answered"], [s["doc"] for s in payload["sources"]],
                                                            stamps=stamps)
