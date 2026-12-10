@@ -792,5 +792,7 @@ def test_common_questions_per_role_only_answered_and_not_disliked():
             {"uloga": "teren", "pitanje": "Nema odgovora", "odgovoreno": False, "ocena": None},
             {"uloga": "uprava", "pitanje": "Plata direktora?", "odgovoreno": True, "ocena": None}]
     got = gaps.common(rows, "teren")
-    assert got[0] == "Kada je betoniranje?" and "Ko vozi kran?" in got
+    assert got == ["Kada je betoniranje?"]
+    # asked only once: may be one person's free text (names, salary), so it is never suggested to others
+    assert "Ko vozi kran?" not in got
     assert not {"Loš odgovor", "Nema odgovora", "Plata direktora?"} & set(got)  # never another role's questions
