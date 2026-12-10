@@ -20,7 +20,9 @@ def test_name_only_in_hidden_sources_is_refused(brain):
     assert brain.rag.hidden_name("Šta je Ana iz Tri Lista pitala u vezi ponude?", teren) in ("Ana", "Tri Lista")
     assert brain.rag.hidden_name("Šta je Ana iz Tri Lista pitala u vezi ponude?", brain.allowed("kancelarija")) is None
     assert brain.rag.hidden_name("Ko pregleda skelu na Cara Dušana?", teren) is None  # visible to teren
-    assert brain.rag.hidden_name("Koliko košta Mercedes Sprinter?", teren) is None  # not in the corpus at all
+    # a name in no visible source gets the same answer whether hidden sources have it or not (no existence oracle)
+    assert brain.rag.hidden_name("Koliko košta Mercedes Sprinter?", teren) == "Mercedes Sprinter"
+    assert brain.rag.hidden_name("Šta radi Nikoli Petroviću sutra?", teren) is None  # inflected visible name
     assert brain.rag.retrieve("Šta je Ana iz Tri Lista pitala u vezi ponude?", 4, "hybrid", teren) == []
 
 

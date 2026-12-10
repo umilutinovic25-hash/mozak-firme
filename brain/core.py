@@ -171,28 +171,27 @@ class BrainRag(Rag):
         return names
 
     def hidden_name(self, question: str, doc_ids) -> str | None:
-        """A name in a short question that the company's sources contain, but only sources the role may not see,
-        while no name in the question is visible to the role: the question is about something hidden from the role,
-        so nothing answers it. A name the corpus does not know at all is left alone (inflected or new names must not
-        cause refusals). Long or multi-line text (a mail body for a draft) is not a question and is not checked."""
+        """A name in a short question that no source the role may see contains, while no name in the question is
+        visible to the role: nothing the role may read answers it, so nothing is retrieved. Only the role's own
+        sources are read, so a name that exists in hidden sources and one that exists nowhere get the same answer
+        (no existence oracle across roles). A name counts as visible when one visible source has the stem (first
+        4 letters) of each of its words, so inflected or split forms ("Nikoli Petroviću", "Jovanović, Batajnica") count. Long or multi-line text (a mail body for a draft) is not a
+        question and is not checked."""
         q = question.strip()
         if "\n" in q or len(q) > 300:
             return None
         names = [n for n in self._names(q) if len(fold(n)) >= 3]
         if not names:
             return None
-        texts: dict[str, str] = {}
+        visible: dict[str, str] = {}
         for c in self.store.chunks:
-            texts[c.doc_id] = texts.get(c.doc_id, "") + "\n" + fold(f"{c.doc} {c.text}")
-        hidden = None
+            if c.doc_id in doc_ids:
+                visible[c.doc_id] = visible.get(c.doc_id, "") + "\n" + fold(f"{c.doc} {c.text}")
         for name in names:
-            pat = re.compile(rf"\b{re.escape(fold(name))}\b")
-            seen = [d for d, t in texts.items() if pat.search(t)]
-            if any(d in doc_ids for d in seen):
-                return None  # the question also names something the role may see: answer from that
-            if seen and hidden is None:
-                hidden = name
-        return hidden
+            pats = [re.compile(rf"\b{re.escape(w[:4])}\w*") for w in fold(name).split()]
+            if any(all(p.search(t) for p in pats) for t in visible.values()):
+                return None  # one visible source has every word of the name: answer from what the role may see
+        return names[0]
 
     NEWS = ("mejl", "sastanak")  # dated communication; a CRM record updated later is not a correction
 
