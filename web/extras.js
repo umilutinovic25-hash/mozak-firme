@@ -38,7 +38,7 @@ const q = (o) => new URLSearchParams(o).toString();
 /* ---------- 25 theme ---------- */
 const MODES = [["sistem", "Tema: prati sistem"], ["svetla", "Tema: svetla"], ["tamna", "Tema: tamna"], ["vecernja", "Tema: tamna uveče (19–07 h)"]];
 function applyTheme() {
-  const mode = ls.get("tema", "sistem"), h = new Date().getHours();
+  const mode = ls.get("tema", "tamna"), h = new Date().getHours();
   const eff = mode === "vecernja" ? (h >= 19 || h < 7 ? "tamna" : "svetla") : mode;
   const root = document.documentElement;
   if (eff === "sistem") { delete root.dataset.theme; root.style.removeProperty("color-scheme"); }
@@ -47,7 +47,7 @@ function applyTheme() {
   $("#btn-theme").title = label; $("#btn-theme").setAttribute("aria-label", label);
 }
 function cycleTheme() {
-  const i = MODES.findIndex((m) => m[0] === ls.get("tema", "sistem"));
+  const i = MODES.findIndex((m) => m[0] === ls.get("tema", "tamna"));
   const next = MODES[(i + 1) % MODES.length];
   ls.set("tema", next[0]); applyTheme(); toast(next[1]);
 }
