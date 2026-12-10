@@ -359,7 +359,7 @@ async function applyBrand() {
       root.style.setProperty("--brand-light", b.boja); root.style.setProperty("--brand-dark", b.boja_tamna); root.classList.add("branded");
       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", b.boja);
     }
-    if (b.logo) $(".brand .mark").outerHTML = `<img class="logo" src="${esc(b.logo)}" alt="" width="28" height="28">`;
+    if (b.logo && $(".brand .mark")) $(".brand .mark").outerHTML = `<img class="logo" src="${esc(b.logo)}" alt="" width="28" height="28">`;
     document.title = `Mozak firme · ${b.firma}`;
   } catch {}
 }
@@ -369,7 +369,7 @@ const TOUR = [
   ["#roles", "Uloga", "Izaberi ko si: uprava, kancelarija ili teren. Od uloge zavisi šta sistem sme da ti pokaže."],
   ["#strip", "Šta tvoja uloga vidi", "Tačke su izvori firme. Svetle su one koje tvoja uloga sme da pretražuje."],
   ["#q", "Pitaj", "Piši kao kolegi. Odgovor dolazi samo iz izvora, uz broj citata koji otvara izvor."],
-  [".tabs", "Kartice", "Brifing za danas, zapisnici sastanaka, projekti, izvori i ostalo. Na telefonu prevuci levo i desno."],
+  [".tabs", "Kartice", "Brifing za danas, zapisnici sastanaka, projekti, izvori i ostalo. Na računaru su u traci levo, na telefonu prevuci levo i desno."],
   ["#btn-palette", "Pretraga i komande", "Ctrl ili Cmd + K: traži izvor, projekat ili komandu."],
   ["#btn-demo", "Vodič kroz demo", "Kratka prezentacija najvažnijih stvari, korak po korak."],
 ];

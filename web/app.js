@@ -62,6 +62,8 @@ async function init() {
   if (info.uloga_tokena) role = info.uloga_tokena;
   window.KORISNIK = info.korisnik || null;  // personal token: the name comes from the sign-in, not a text field
   $("#firma").textContent = info.firma;
+  const mark = $(".brand .mark");
+  if (mark) mark.textContent = info.firma.replace(/\b(d\.?o\.?o\.?|a\.?d\.?)$/i, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || info.firma.trim().charAt(0).toUpperCase();
   // Serbian plural: 1 / 2-4 / 5+ (11-14 take the last form)
   const KIND = { dokument: ["dokument", "dokumenta", "dokumenata"], mejl: ["mejl", "mejla", "mejlova"], kalendar: ["događaj", "događaja", "događaja"], crm: ["projekat", "projekta", "projekata"], sastanak: ["zapisnik", "zapisnika", "zapisnika"] };
   const form = (n) => (n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2);
@@ -99,9 +101,9 @@ async function init() {
 function arrowNav(container, items, activate) {
   container.addEventListener("keydown", (e) => {
     const list = items(), i = list.indexOf(document.activeElement);
-    if (i < 0 || !["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+    if (i < 0 || !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
     e.preventDefault();
-    const next = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + list.length) % list.length;
+    const next = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : (i + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length;
     activate(list[next]);
   });
 }
@@ -127,6 +129,8 @@ function setTab(t, focusInput = true) {
   document.querySelectorAll(".tabs button").forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.tab === t)); b.tabIndex = b.dataset.tab === t ? 0 : -1; });
   $('.tabs [aria-selected="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
   document.querySelectorAll(".panel").forEach((p) => (p.hidden = p.id !== t));
+  const tb = $(`.tabs [data-tab="${t}"]`), title = $("#page-title");
+  if (tb && title) title.textContent = tb.firstChild.textContent.trim();
   if (t === "brifing") loadBrief();
   if (t === "praznine") loadGaps();
   if (t === "izvestaj") loadReport();
@@ -424,7 +428,7 @@ function gapForm(item, g) {
     try {
       await api("/api/praznine/odgovor?uloga=uprava", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: g.ids, naslov: f.naslov.value, tekst: f.tekst.value, pristup }) });
-      loadGaps(); loadSources(true); window.Ux?.celebrate?.();
+      loadGaps(); loadSources(true);
     } catch (err) { f.insertAdjacentHTML("beforeend", `<p class="error">${esc(err.message)}</p>`); }
   };
   item.append(f);

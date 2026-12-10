@@ -38,16 +38,18 @@ const q = (o) => new URLSearchParams(o).toString();
 /* ---------- 25 theme ---------- */
 const MODES = [["sistem", "Tema: prati sistem"], ["svetla", "Tema: svetla"], ["tamna", "Tema: tamna"], ["vecernja", "Tema: tamna uveče (19–07 h)"]];
 function applyTheme() {
-  const mode = ls.get("tema", "tamna"), h = new Date().getHours();
+  const mode = ls.get("tema", "svetla"), h = new Date().getHours();
   const eff = mode === "vecernja" ? (h >= 19 || h < 7 ? "tamna" : "svetla") : mode;
   const root = document.documentElement;
   if (eff === "sistem") { delete root.dataset.theme; root.style.removeProperty("color-scheme"); }
   else { root.dataset.theme = eff === "tamna" ? "dark" : "light"; root.style.colorScheme = eff === "tamna" ? "dark" : "light"; }
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  if (!root.classList.contains("branded")) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0e0f11" : "#eef0f3");
   const label = MODES.find((m) => m[0] === mode)[1];
   $("#btn-theme").title = label; $("#btn-theme").setAttribute("aria-label", label);
 }
 function cycleTheme() {
-  const i = MODES.findIndex((m) => m[0] === ls.get("tema", "tamna"));
+  const i = MODES.findIndex((m) => m[0] === ls.get("tema", "svetla"));
   const next = MODES[(i + 1) % MODES.length];
   ls.set("tema", next[0]); applyTheme(); toast(next[1]);
 }
