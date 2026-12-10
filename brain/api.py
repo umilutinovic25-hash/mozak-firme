@@ -1,7 +1,7 @@
 """HTTP API + the static UI. Run: .venv/bin/uvicorn brain.api:app --port 8010"""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 import json
 import logging
@@ -47,6 +47,9 @@ class Pitanje(BaseModel):
     istorija: list[Turn] = []
     izvor: str | None = Field(default=None, max_length=40)  # ask only this document
     stil: Literal["kratko", "detaljno", "cinjenice"] | None = None  # "pokušaj ponovo" with another style
+    izvori: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=10)  # @izvor: ask only these documents (always within the role)
+    tip: Literal["dokument", "mejl", "kalendar", "crm", "sastanak"] | None = None  # filter before asking
+    projekat: str | None = Field(default=None, pattern=r"^P-\d{3}$")  # project context
 
 
 # appended to the question the model sees; the log and "asked before" keep the employee's own words
@@ -201,6 +204,10 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
     def izvori(request: Request, uloga: str | None = None):
         return brain.visible_sources(role_or_400(request, uloga))
 
+    @app.get("/api/cesta")
+    def cesta(request: Request, uloga: str | None = None):
+        return gaps.common(log.rows(), role_or_400(request, uloga))
+
     @app.post("/api/pitaj")
     def pitaj(request: Request, p: Pitanje):
         role = role_or_400(request, p.uloga)
@@ -210,7 +217,8 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         def sse():
             text = []
             try:
-                for kind, payload in brain.ask(p.pitanje + STILOVI.get(p.stil or "", ""), role, [t.model_dump() for t in p.istorija], today=today(), only=p.izvor):
+                for kind, payload in brain.ask(p.pitanje + STILOVI.get(p.stil or "", ""), role, [t.model_dump() for t in p.istorija], today=today(),
+                                              only=([p.izvor] if p.izvor else []) + p.izvori or None, tip=p.tip, projekat=p.projekat):
                     if kind == "token":
                         text.append(payload)
                     if kind == "done":

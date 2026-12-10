@@ -9,7 +9,7 @@ import re
 import threading
 import time
 from datetime import date
-from typing import Iterator, Protocol
+from typing import Iterable, Iterator, Protocol
 
 import httpx
 
@@ -366,11 +366,22 @@ class Brain:
         return sorted(rows, key=lambda r: (r["tip"], r["datum"] or "", r["naziv"]))
 
     # ---- questions ----------------------------------------------------
-    def ask(self, question: str, role: str, history: list[dict] | None = None, k: int = 4, today: date | None = None,
-            only: str | None = None) -> Iterator[tuple[str, object]]:
+    def scope(self, role: str, only: str | Iterable[str] | None = None, tip: str | None = None,
+              projekat: str | None = None) -> set[str]:
+        """The sources one question may search: always a subset of what the role may see, never wider."""
         ids = self.allowed(role)
-        if only is not None:  # "ask this document": the search sees one source, and only if the role may see it
-            ids = ids & {only}
+        if only is not None:  # "ask these documents" (@izvor): only the picked ones the role may see
+            ids = ids & ({only} if isinstance(only, str) else set(only))
+        if tip is not None:
+            ids = {i for i in ids if (m := self.meta.get(i)) and m.tip == tip}
+        if projekat is not None:
+            ids = {i for i in ids if (m := self.meta.get(i)) and m.projekat == projekat}
+        return ids
+
+    def ask(self, question: str, role: str, history: list[dict] | None = None, k: int = 4, today: date | None = None,
+            only: str | Iterable[str] | None = None, tip: str | None = None,
+            projekat: str | None = None) -> Iterator[tuple[str, object]]:
+        ids = self.scope(role, only, tip, projekat)
         text = []
         for kind, payload in self.rag.answer(question, k, history, "hybrid", ids or {"__none__"}):
             if kind == "token":

@@ -751,3 +751,46 @@ def test_gaps_per_day_counts_all_and_unanswered():
     assert len(days) == 14 and days[-1]["dan"] == "2026-12-10" and days[0]["dan"] == "2026-11-27"
     assert (days[-2]["ukupno"], days[-2]["bez_odgovora"]) == (2, 1) and days[-1]["bez_odgovora"] == 1
     assert sum(d["ukupno"] for d in days) == 3  # the November row is outside the window
+
+
+def test_scope_narrows_inside_role_access(brain):
+    vis = brain.allowed("teren")
+    assert brain.scope("teren") == vis
+    mejl = brain.scope("teren", tip="mejl")
+    assert mejl and all(brain.meta[i].tip == "mejl" for i in mejl) and mejl <= vis
+    p101 = brain.scope("uprava", projekat="P-101")
+    assert p101 and all(brain.meta[i].projekat == "P-101" for i in p101)
+    hidden = next(iter(brain.allowed("uprava") - vis))
+    assert brain.scope("teren", only=[hidden]) == set()  # a picked source never widens access
+    two = sorted(vis)[:2]
+    assert brain.scope("teren", only=two) == set(two)
+    assert brain.scope("teren", only=two[0]) == {two[0]}  # the old single-document form still works
+
+
+def test_ask_with_scope_cites_only_scoped_sources(brain):
+    ids = brain.scope("uprava", tip="mejl")
+    done = [p for k, p in brain.ask("rok", "uprava", only=ids) if k == "done"][0]
+    assert all(s["doc_id"] in ids for s in done["sources"])
+
+
+def test_api_accepts_scope_fields(client_factory=None):
+    from brain.api import Pitanje
+    p = Pitanje(pitanje="x", uloga="teren", izvori=["a", "b"], tip="mejl", projekat="P-101")
+    assert p.izvori == ["a", "b"]
+    import pytest
+    with pytest.raises(Exception):
+        Pitanje(pitanje="x", uloga="teren", tip="pesma")
+    with pytest.raises(Exception):
+        Pitanje(pitanje="x", uloga="teren", projekat="nesto")
+
+
+def test_common_questions_per_role_only_answered_and_not_disliked():
+    rows = [{"uloga": "teren", "pitanje": "Kada je betoniranje?", "odgovoreno": True, "ocena": None},
+            {"uloga": "teren", "pitanje": "kada je betoniranje", "odgovoreno": True, "ocena": 1},
+            {"uloga": "teren", "pitanje": "Ko vozi kran?", "odgovoreno": True, "ocena": None},
+            {"uloga": "teren", "pitanje": "Loš odgovor", "odgovoreno": True, "ocena": -1},
+            {"uloga": "teren", "pitanje": "Nema odgovora", "odgovoreno": False, "ocena": None},
+            {"uloga": "uprava", "pitanje": "Plata direktora?", "odgovoreno": True, "ocena": None}]
+    got = gaps.common(rows, "teren")
+    assert got[0] == "Kada je betoniranje?" and "Ko vozi kran?" in got
+    assert not {"Loš odgovor", "Nema odgovora", "Plata direktora?"} & set(got)  # never another role's questions

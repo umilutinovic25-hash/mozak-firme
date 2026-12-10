@@ -353,14 +353,14 @@
     document.addEventListener("pointerover", (e) => {
       const el = e.target.closest("[title]:not(svg [title]):not(.fl)");
       if (!el || el === cur) return;
-      cur = el; el.dataset.tip = el.getAttribute("title"); el.removeAttribute("title");
-      tip.textContent = el.dataset.tip; tip.hidden = false;
+      cur = el; el.dataset.uxtip = el.getAttribute("title"); el.removeAttribute("title");
+      tip.textContent = el.dataset.uxtip; tip.hidden = false;
       const r = el.getBoundingClientRect();
       tip.style.left = Math.min(innerWidth - 12, Math.max(12, r.left + r.width / 2)) + "px"; tip.style.top = (r.bottom + 8) + "px";
     });
     document.addEventListener("pointerout", (e) => {
       if (!cur || cur.contains(e.relatedTarget)) return;
-      cur.setAttribute("title", cur.dataset.tip); delete cur.dataset.tip; cur = null; tip.hidden = true;
+      cur.setAttribute("title", cur.dataset.uxtip); delete cur.dataset.uxtip; cur = null; tip.hidden = true;
     });
   }
 
@@ -406,4 +406,291 @@
     ];
   }
   Object.assign(window.Ux, { celebrate, commands, tvMode, feel });
+})();
+
+/* ---------- R4: olakšice (B1 @izvori, B2 /komande, B4 grananje, B7 kontekst projekta, B8 filter, B11 istorija,
+   B13 šabloni, B14 predlog dok kucaš, B16 čitanje naglas, B17 ruke zauzete, B18 red pitanja bez interneta) ---------- */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const fold = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "dj");
+  const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+  const toast = (m) => window.Extras?.toast?.(m);
+  const role = () => window.App.role();
+  const api = (p) => window.App.api(p);
+  const q = $("#q"), form = $("#ask");
+  const TIPOVI = { dokument: "Dokumenti", mejl: "Mejlovi", kalendar: "Kalendar", crm: "Projekti (CRM)", sastanak: "Sastanci" };
+
+  /* opseg jednog pitanja: tip, projekat, izabrani izvori; uvek unutar onoga što uloga vidi (server to ponovo seče) */
+  const sc = { tip: null, projekat: null, izvori: [], stil: null };
+  const chips = document.createElement("div"); chips.className = "scope-chips"; chips.setAttribute("aria-label", "Opseg pitanja");
+  q.before(chips);
+  function renderChips() {
+    const items = [];
+    if (sc.tip) items.push(["tip", TIPOVI[sc.tip]]);
+    if (sc.projekat) items.push(["projekat", sc.projekat]);
+    sc.izvori.forEach((s, i) => items.push(["izvor:" + i, "@" + s.naziv]));
+    if (sc.stil) items.push(["stil", { kratko: "Kratko", detaljno: "Detaljno", cinjenice: "Samo činjenice" }[sc.stil]]);
+    chips.innerHTML = items.map(([k, l]) => `<span class="sc-chip"><span>${esc(l)}</span><button type="button" data-k="${esc(k)}" aria-label="Ukloni ${esc(l)}">×</button></span>`).join("");
+    chips.hidden = !items.length;
+    $("#btn-scope")?.classList.toggle("on", !!items.length);
+  }
+  chips.addEventListener("click", (e) => {
+    const k = e.target.closest("button")?.dataset.k; if (!k) return;
+    if (k.startsWith("izvor:")) sc.izvori.splice(+k.slice(6), 1); else sc[k] = null;
+    renderChips(); q.focus();
+  });
+  function scope() {
+    const out = {};
+    if (sc.tip) out.tip = sc.tip;
+    if (sc.projekat) out.projekat = sc.projekat;
+    if (sc.izvori.length) out.izvori = sc.izvori.map((s) => s.doc_id);
+    if (sc.stil) { out.stil = sc.stil; sc.stil = null; setTimeout(renderChips); }  // stil važi za jedno pitanje
+    return out;
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("#roles button")) { sc.tip = sc.projekat = null; sc.izvori = []; renderChips(); srcCache = null; commonCache = null; } }, true);
+  renderChips();
+
+  /* B8 + B7: dugme sa levkom otvara izbor tipa i projekta */
+  const fb = document.createElement("button"); fb.type = "button"; fb.className = "icon-btn"; fb.id = "btn-scope";
+  fb.setAttribute("aria-label", "Suzi pretragu (tip izvora, projekat)"); fb.title = "Suzi pretragu";
+  fb.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13L6.5 14V8.5z"/></svg>`;
+  $("#btn-mic").before(fb);
+  const pop = document.createElement("div"); pop.className = "scope-pop"; pop.hidden = true; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Suzi pretragu");
+  form.append(pop);
+  async function openPop() {
+    let ps = []; try { ps = await api(`/api/projekti?uloga=${role()}`); } catch {}
+    pop.innerHTML = `<p class="sp-h">Traži samo u</p><div class="sp-row">${[["", "Svemu"], ...Object.entries(TIPOVI)].map(([k, l]) => `<button type="button" data-tip="${k}" aria-pressed="${(sc.tip || "") === k}">${l}</button>`).join("")}</div>
+      <p class="sp-h">Projekat</p><div class="sp-row">${[["", "Svi"], ...ps.map((p) => [p.sifra, p.sifra])].map(([k, l]) => `<button type="button" data-p="${esc(k)}" aria-pressed="${(sc.projekat || "") === k}" title="${esc(ps.find((p) => p.sifra === k)?.naziv || "")}">${esc(l)}</button>`).join("")}</div>
+      <p class="sp-tip">Savet: kucaj <kbd>@</kbd> za određeni izvor ili <kbd>/</kbd> za komande.</p>`;
+    pop.hidden = false; pop.querySelector("button[aria-pressed=true]")?.focus();
+  }
+  fb.onclick = () => (pop.hidden ? openPop() : (pop.hidden = true));
+  pop.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if ("tip" in b.dataset) sc.tip = b.dataset.tip || null;
+    if ("p" in b.dataset) sc.projekat = b.dataset.p || null;
+    pop.querySelectorAll(`button[data-${"tip" in b.dataset ? "tip" : "p"}]`).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    renderChips();
+  });
+  document.addEventListener("click", (e) => { if (!pop.hidden && !pop.contains(e.target) && !fb.contains(e.target)) pop.hidden = true; });
+  function setProject(code) { sc.projekat = code; renderChips(); document.querySelector('.tabs [data-tab="pitaj"]')?.click(); q.focus(); toast(`Pitanja se sada odnose na ${code}.`); }
+
+  /* padajuća lista: @izvori, /komande, predlozi dok kucaš */
+  const ac = document.createElement("ul"); ac.className = "ac"; ac.id = "ac"; ac.setAttribute("role", "listbox"); ac.hidden = true; form.append(ac);
+  q.setAttribute("aria-controls", "ac"); q.setAttribute("aria-autocomplete", "list");
+  let items = [], sel = 0, srcCache = null, commonCache = null;
+  async function sources() { return (srcCache ||= api(`/api/izvori?uloga=${role()}`).catch(() => [])); }
+  async function common() { return (commonCache ||= api(`/api/cesta?uloga=${role()}`).catch(() => [])); }
+  const COMMANDS = () => [
+    ["/novi", "Novi razgovor", () => window.Extras?.newConvo?.()],
+    ["/brifing", "Idi na brifing", () => document.querySelector('.tabs [data-tab="brifing"]')?.click()],
+    ["/projekti", "Idi na projekte", () => document.querySelector('.tabs [data-tab="projekti"]')?.click()],
+    ["/izvori", "Idi na izvore", () => document.querySelector('.tabs [data-tab="izvori"]')?.click()],
+    ["/kratko", "Sledeći odgovor kratko", () => { sc.stil = "kratko"; renderChips(); }],
+    ["/detaljno", "Sledeći odgovor detaljno", () => { sc.stil = "detaljno"; renderChips(); }],
+    ["/cinjenice", "Sledeći odgovor samo činjenice", () => { sc.stil = "cinjenice"; renderChips(); }],
+    ...Object.entries(TIPOVI).map(([k, l]) => ["/" + k, `Traži samo u: ${l}`, () => { sc.tip = k; renderChips(); }]),
+    ["/projekat", "Izaberi projekat…", () => openPop()],
+    ["/istorija", "Istorija pitanja", () => openHist()],
+    ["/glasno", `Čitaj odgovore naglas: ${ls.get("ux:glasno", false) ? "isključi" : "uključi"}`, () => { ls.set("ux:glasno", !ls.get("ux:glasno", false)); toast(ls.get("ux:glasno", false) ? "Odgovori se čitaju naglas." : "Čitanje naglas isključeno."); }],
+    ["/ruke", "Režim „ruke zauzete“ (glas)", () => handsFree(true)],
+    ["/tv", "Prikaz za TV (brifing)", () => window.Ux.tvMode?.(true)],
+  ];
+  async function suggest() {
+    const v = q.value, at = v.lastIndexOf("@");
+    if (at >= 0 && (at === 0 || /\s/.test(v[at - 1])) && !/\s{2}/.test(v.slice(at))) {
+      const t = fold(v.slice(at + 1));
+      const src = (await sources()).filter((s) => !sc.izvori.some((x) => x.doc_id === s.doc_id) && fold(s.naziv).includes(t)).slice(0, 7);
+      return show(src.map((s) => ({ label: s.naziv, sub: TIPOVI[s.tip] || s.tip, run: () => { sc.izvori.push(s); q.value = v.slice(0, at).trimEnd(); renderChips(); } })), "Izvori koje tvoja uloga vidi");
+    }
+    if (v.startsWith("/")) {
+      const t = fold(v);
+      return show(COMMANDS().filter(([c, l]) => c.startsWith(t) || fold(l).includes(t.slice(1))).map(([c, l, run]) => ({ label: c, sub: l, run: () => { q.value = ""; run(); } })), "Komande");
+    }
+    if (v.trim().length >= 3) {
+      const t = fold(v.trim());
+      const pool = [...ls.get(`moja:${role()}`, []), ...(await common()), ...hist().map((h) => h.q)];
+      const seen = new Set(), out = [];
+      for (const x of pool) { const f = fold(x); if (f.includes(t) && f !== t && !seen.has(f)) { seen.add(f); out.push(x); } if (out.length >= 5) break; }
+      return show(out.map((x) => ({ label: x, sub: "", run: () => { q.value = x; } })), "Česta pitanja");
+    }
+    show([]);
+  }
+  function show(list, head = "") {
+    items = list; sel = 0;
+    if (!list.length) { ac.hidden = true; q.setAttribute("aria-expanded", "false"); return; }
+    ac.innerHTML = (head ? `<li class="ac-h" role="presentation">${esc(head)}</li>` : "") + list.map((it, i) => `<li role="option" id="ac-${i}" aria-selected="${i === 0}" data-i="${i}"><span>${esc(it.label)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</li>`).join("");
+    ac.hidden = false; q.setAttribute("aria-expanded", "true"); q.setAttribute("aria-activedescendant", "ac-0");
+  }
+  function pick(i) { const it = items[i]; show([]); if (it) { it.run(); q.focus(); } }
+  let t0 = 0;
+  q.addEventListener("input", () => { clearTimeout(t0); t0 = setTimeout(suggest, 90); });
+  q.addEventListener("blur", () => setTimeout(() => show([]), 150));
+  form.addEventListener("submit", () => show([]));
+  ac.addEventListener("mousedown", (e) => { const li = e.target.closest("li[data-i]"); if (li) { e.preventDefault(); pick(+li.dataset.i); } });
+  q.addEventListener("keydown", (e) => {
+    if (ac.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); e.stopImmediatePropagation();
+      sel = (sel + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+      ac.querySelectorAll("li[data-i]").forEach((li) => li.setAttribute("aria-selected", String(+li.dataset.i === sel)));
+      q.setAttribute("aria-activedescendant", "ac-" + sel);
+    } else if (e.key === "Tab" || (e.key === "Enter" && (q.value.startsWith("/") || q.value.includes("@")))) {
+      e.preventDefault(); e.stopImmediatePropagation(); pick(sel);
+    } else if (e.key === "Escape") { e.stopImmediatePropagation(); show([]); }
+  }, true);
+
+  /* B11 istorija pitanja (po ulozi, samo na ovom uređaju) */
+  const hist = () => ls.get(`ux:istorija:${role()}`, []);
+  function remember(qq, data) {
+    const l = hist().filter((h) => h.q !== qq);
+    l.unshift({ q: qq, t: Date.now(), n: data?.sources?.length || 0, ok: !!data?.answered });
+    ls.set(`ux:istorija:${role()}`, l.slice(0, 150));
+  }
+  const hb = document.createElement("button"); hb.type = "button"; hb.className = "icon-btn"; hb.id = "btn-hist";
+  hb.setAttribute("aria-label", "Istorija pitanja"); hb.title = "Istorija pitanja";
+  hb.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.6h2.6M8 5v3.2l2 1.3"/></svg>`;
+  $("#btn-palette").after(hb);
+  const drawer = document.createElement("aside"); drawer.className = "hist"; drawer.hidden = true; drawer.setAttribute("aria-label", "Istorija pitanja");
+  document.body.append(drawer);
+  function group(t) {
+    const d = new Date(t), now = new Date(), day = 864e5, start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    return t >= start ? "Danas" : t >= start - day ? "Juče" : t >= start - 6 * day ? "Ove nedelje" : d.toLocaleDateString("sr-Latn", { month: "long", year: "numeric" });
+  }
+  function renderHist(filter = "") {
+    const f = fold(filter), l = hist().filter((h) => fold(h.q).includes(f));
+    const groups = {}; l.forEach((h) => (groups[group(h.t)] ||= []).push(h));
+    drawer.querySelector(".h-list").innerHTML = Object.entries(groups).map(([g, xs]) => `<li class="h-g">${esc(g)}</li>${xs.map((h) => `<li><button type="button" data-q="${esc(h.q)}"><span>${esc(h.q)}</span><small>${new Date(h.t).toLocaleTimeString("sr-Latn", { hour: "2-digit", minute: "2-digit" })} · ${h.ok ? `${h.n} izvora` : "bez odgovora"}</small></button></li>`).join("")}`).join("")
+      || `<li class="h-empty">${filter ? "Nema pitanja sa tim rečima." : "Još nema pitanja na ovom uređaju za ovu ulogu."}</li>`;
+  }
+  function openHist() {
+    drawer.innerHTML = `<div class="h-top"><strong>Istorija pitanja</strong><button type="button" class="ghost small" data-close>Zatvori</button></div>
+      <input type="search" class="h-q" placeholder="Traži po rečima" aria-label="Traži u istoriji"><ul class="h-list"></ul>
+      <div class="h-foot"><span class="muted">Čuva se samo na ovom uređaju, po ulozi.</span><button type="button" class="ghost small" data-clear>Obriši</button></div>`;
+    renderHist(); drawer.hidden = false; drawer.querySelector(".h-q").focus();
+    drawer.querySelector(".h-q").oninput = (e) => renderHist(e.target.value);
+  }
+  hb.onclick = () => (drawer.hidden ? openHist() : (drawer.hidden = true));
+  drawer.addEventListener("click", (e) => {
+    if (e.target.closest("[data-close]")) { drawer.hidden = true; hb.focus(); }
+    if (e.target.closest("[data-clear]")) { ls.set(`ux:istorija:${role()}`, []); renderHist(); }
+    const b = e.target.closest("button[data-q]");
+    if (b) { drawer.hidden = true; document.querySelector('.tabs [data-tab="pitaj"]')?.click(); window.App.ask(b.dataset.q); }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !drawer.hidden) { drawer.hidden = true; hb.focus(); } });
+
+  /* B13 šabloni po ulozi: klik upisuje pitanje i označava deo koji treba zameniti */
+  const TPL = {
+    teren: ["Šta mi treba za sutra na [projekat]?", "Ko je odgovoran za [zadatak]?", "Kada je sledeći pregled [čega]?"],
+    kancelarija: ["Do kada treba poslati [dokument]?", "Koji mejlovi čekaju odgovor za [projekat]?", "Ko odobrava [nabavku]?"],
+    uprava: ["Koji projekti kasne i zašto?", "Koliki je rizik na [projekat]?", "Šta je dogovoreno na poslednjem sastanku za [projekat]?"],
+  };
+  function renderTpl() {
+    const box = $("#primeri"); if (!box) return;
+    box.parentElement.querySelector(".tpl")?.remove();
+    const l = TPL[role()] || []; if (!l.length) return;
+    box.insertAdjacentHTML("afterend", `<div class="tpl"><span class="tpl-h">Šabloni</span>${l.map((t) => `<button type="button" class="chip tpl-c" data-t="${esc(t)}">${esc(t).replace(/\[([^\]]+)\]/g, "<i>$1</i>")}</button>`).join("")}</div>`);
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".tpl-c"); if (!b) return;
+    q.value = b.dataset.t; q.focus();
+    const m = q.value.match(/\[[^\]]+\]/); if (m) q.setSelectionRange(m.index, m.index + m[0].length);
+  });
+  new MutationObserver(renderTpl).observe($("#primeri"), { childList: true });
+  renderTpl();
+
+  /* B16 čitanje naglas + B4 grananje: dugmad u redu ispod odgovora */
+  const synth = window.speechSynthesis;
+  function speak(text, btn) {
+    if (!synth) return;
+    if (synth.speaking) { synth.cancel(); if (btn) btn.textContent = "Pročitaj"; return; }
+    const u = new SpeechSynthesisUtterance(String(text).replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim());
+    const v = synth.getVoices().find((x) => /^(sr|hr|bs)/i.test(x.lang)); if (v) u.voice = v;
+    u.lang = v?.lang || "sr-RS"; u.rate = 1.02;
+    u.onend = u.onerror = () => { if (btn) btn.textContent = "Pročitaj"; };
+    if (btn) btn.textContent = "Zaustavi čitanje";
+    synth.speak(u);
+  }
+  function branch(a) {
+    const answers = [...document.querySelectorAll("#chat .msg-a")], i = answers.indexOf(a); if (i < 0) return;
+    const drop = answers.length - 1 - i;
+    if (drop > 0) history.splice(Math.max(0, history.length - drop));  // eslint-disable-line no-restricted-globals
+    let n = a.nextElementSibling; while (n) { const nx = n.nextElementSibling; if (n.matches(".msg-q, .msg-a")) n.remove(); n = nx; }
+    window.Extras?.onHistory?.(); q.focus(); toast("Nastavljaš razgovor od ovog odgovora.");
+  }
+  const prevDone = window.Ux.done;
+  window.Ux.done = (a, text, data, qq) => {
+    prevDone(a, text, data, qq);
+    remember(qq, data);
+    const row = a.querySelector(".again-row");
+    if (row) {
+      row.insertAdjacentHTML("beforeend", `${synth ? `<button type="button" class="ghost small ux-say">Pročitaj</button>` : ""}<button type="button" class="ghost small ux-branch" title="Obriši pitanja posle ovog i nastavi odavde">Nastavi odavde</button>`);
+      row.querySelector(".ux-say")?.addEventListener("click", (e) => speak(text, e.currentTarget));
+      row.querySelector(".ux-branch").addEventListener("click", () => branch(a));
+    }
+    if (ls.get("ux:glasno", false) || hands) speak(text);
+  };
+
+  /* B17 ruke zauzete: veliko dugme za glas, odgovori se čitaju naglas */
+  let hands = false;
+  const hf = document.createElement("div"); hf.className = "hands"; hf.hidden = true; hf.setAttribute("role", "dialog"); hf.setAttribute("aria-label", "Ruke zauzete");
+  hf.innerHTML = `<p class="hands-h">Ruke zauzete</p><button type="button" class="hands-mic" aria-label="Govori pitanje"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/></svg></button><p class="hands-s" aria-live="polite">Dodirni i reci pitanje. Odgovor se čita naglas.</p><button type="button" class="ghost hands-x">Izađi</button>`;
+  document.body.append(hf);
+  function handsFree(on) {
+    hands = on; hf.hidden = !on;
+    if (on && $("#btn-mic").hidden) hf.querySelector(".hands-s").textContent = "Ovaj pregledač ne podržava diktiranje. Probaj Chrome ili Safari na telefonu.";
+    if (!on) synth?.cancel();
+  }
+  hf.querySelector(".hands-x").onclick = () => handsFree(false);
+  hf.querySelector(".hands-mic").onclick = () => {
+    const mic = $("#btn-mic"); if (mic.hidden) return;
+    synth?.cancel(); mic.click(); hf.classList.add("listening"); hf.querySelector(".hands-s").textContent = "Slušam…";
+    const stop = new MutationObserver(() => {
+      if (mic.getAttribute("aria-pressed") === "false") {
+        stop.disconnect(); hf.classList.remove("listening");
+        if (q.value.trim()) { hf.querySelector(".hands-s").textContent = `„${q.value.trim()}“`; form.requestSubmit(); } else hf.querySelector(".hands-s").textContent = "Nisam čuo pitanje. Dodirni ponovo.";
+      }
+    });
+    stop.observe(mic, { attributes: true, attributeFilter: ["aria-pressed"] });
+  };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && hands) handsFree(false); });
+
+  /* B18 red pitanja bez interneta */
+  const queueKey = "ux:red";
+  const pill = document.createElement("div"); pill.className = "queue-pill"; pill.hidden = true; pill.setAttribute("role", "status"); document.body.append(pill);
+  function renderQueue() { const n = ls.get(queueKey, []).length; pill.hidden = !n; pill.textContent = n ? `Bez veze · ${n} ${n === 1 ? "pitanje čeka" : "pitanja čekaju"}` : ""; }
+  form.addEventListener("submit", (e) => {
+    if (navigator.onLine || !q.value.trim()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    ls.set(queueKey, [...ls.get(queueKey, []), q.value.trim()]); q.value = ""; renderQueue();
+    toast("Nema veze. Pitanje je sačuvano i šalje se čim se veza vrati.");
+  }, true);
+  async function drain() {
+    let l = ls.get(queueKey, []);
+    while (l.length && navigator.onLine) {
+      const next = l[0];
+      while (window.App.isBusy()) await new Promise((r) => setTimeout(r, 300));
+      document.querySelector('.tabs [data-tab="pitaj"]')?.click();
+      await window.App.ask(next);
+      l = ls.get(queueKey, []).slice(1); ls.set(queueKey, l); renderQueue();
+    }
+  }
+  addEventListener("online", () => { toast("Veza je tu. Šaljem sačuvana pitanja."); drain(); });
+  renderQueue(); if (navigator.onLine) setTimeout(drain, 1500);
+
+  /* B7: "Pitaj o ovom projektu" u detalju projekta */
+  new MutationObserver(() => {
+    const body = $("#proj-body"), h = body?.querySelector("h2"), back = body?.querySelector(".back");
+    if (!h || !back || body.querySelector(".ask-proj")) return;
+    const code = h.textContent.match(/P-\d{3}/)?.[0]; if (!code) return;
+    back.insertAdjacentHTML("afterend", `<button type="button" class="small ask-proj">Pitaj o ${esc(code)}</button>`);
+    body.querySelector(".ask-proj").onclick = () => setProject(code);
+  }).observe($("#projekti"), { childList: true, subtree: true });
+
+  const prevCmds = window.Ux.commands;
+  Object.assign(window.Ux, {
+    scope, setProject, handsFree, openHist,
+    commands: () => [...(prevCmds?.() || []), { label: "Istorija pitanja", run: openHist }, { label: "Ruke zauzete (glas)", run: () => handsFree(true) }],
+  });
 })();

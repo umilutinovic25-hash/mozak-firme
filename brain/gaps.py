@@ -91,6 +91,19 @@ def cluster(rows: list[dict], threshold: float = 0.3) -> list[dict]:
     return out
 
 
+def common(rows: list[dict], role: str, n: int = 20) -> list[str]:
+    """Questions this role asks most that got a not-disliked answer: suggestions while typing.
+    Never another role's questions, so autocomplete cannot leak what uprava asks."""
+    counts: dict[str, list] = {}
+    for r in rows:
+        if r.get("uloga") != role or not r.get("odgovoreno") or r.get("ocena") == -1:
+            continue
+        key = " ".join(re.findall(r"\w+", _fold(r["pitanje"])))
+        c = counts.setdefault(key, [0, r["pitanje"]])
+        c[0] += 1
+    return [q for _, q in sorted(counts.values(), key=lambda c: -c[0])[:n]]
+
+
 def per_day(rows: list[dict], end: date, days: int = 14) -> list[dict]:
     """Questions per calendar day for the last `days` days up to `end`: all and unanswered (for a sparkline)."""
     out = []
