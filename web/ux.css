@@ -1,0 +1,65 @@
+/* Runda UX (docs/plan-ux-60.md), R1: ekran Pitaj */
+
+/* A1 koraci dok model radi */
+.steps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; color: var(--muted); }
+.steps li { display: flex; align-items: center; gap: 10px; opacity: .45; transition: opacity .3s; }
+.steps li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
+.steps li.on { opacity: 1; color: var(--ink); }
+.steps li.on::before { border-color: var(--accent); border-top-color: transparent; animation: ux-spin .8s linear infinite; }
+.steps li.ok { opacity: .8; }
+.steps li.ok::before { background: var(--ok); border-color: var(--ok); }
+.steps b { color: var(--accent-text); font-weight: 500; }
+.steps.folded { display: none; }
+.steps-sum { margin: 0 0 8px; font-family: var(--mono, ui-monospace, monospace); font-size: 11.5px; color: var(--muted); }
+@keyframes ux-spin { to { transform: rotate(360deg); } }
+
+/* A8 kursor dok se piše */
+.msg-a.streaming .text::after { content: ""; display: inline-block; width: .55em; height: 1.05em; margin-left: 2px; vertical-align: -2px; background: var(--accent); animation: ux-blink 1s steps(2, start) infinite; }
+.msg-a.streaming .skel { display: none; }
+@keyframes ux-blink { to { visibility: hidden; } }
+
+/* A3 citat-čip sa naslovom izvora + A10 pečat */
+.text .cite { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; vertical-align: baseline; }
+.text .cite .ct { font-family: var(--font); font-weight: 500; font-size: 11.5px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 18ch; }
+.cite.stamp { animation: ux-stamp .45s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d, 0ms); }
+@keyframes ux-stamp { 0% { transform: translateY(-6px) scale(1.25); opacity: 0; } 60% { transform: translateY(1px) scale(.96); opacity: 1; } 100% { transform: none; } }
+
+/* A2 relevantnost u redu izvora */
+.src summary .rel { width: 54px; height: 4px; border-radius: 3px; background: var(--line); overflow: hidden; align-self: center; flex: none; }
+.src summary .rel i { display: block; height: 100%; width: var(--w, 0%); background: var(--accent); border-radius: inherit; transform-origin: left; animation: ux-grow .6s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes ux-grow { from { transform: scaleX(0); } }
+
+/* B9 zašto ovaj izvor + B10 ceo izvor */
+.src .why { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin: 6px 0 2px; font-size: 12.5px; color: var(--muted); }
+.src .why b { font-family: var(--mono, ui-monospace, monospace); font-weight: 500; color: var(--accent-text); background: var(--accent-soft); padding: 0 5px; border-radius: 4px; margin-right: 2px; }
+
+/* B5 ponovo + B6 kopiraj */
+.again-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; }
+.again-row button { border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 8px; padding: 4px 10px; cursor: pointer; font: inherit; transition: border-color .2s, background .2s, transform .15s; }
+.again-row button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.again-row button:active { transform: scale(.97); }
+.again-row .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+
+/* B3 izmeni pitanje */
+.msg-q { position: relative; }
+.msg-q .edit-q { position: absolute; left: -34px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .2s, color .2s; }
+.msg-q:hover .edit-q, .msg-q .edit-q:focus-visible { opacity: 1; }
+.msg-q .edit-q:hover { color: var(--accent-text); }
+.msg-q .edit-q svg { width: 14px; height: 14px; }
+@media (hover: none) { .msg-q .edit-q { opacity: .7; } }
+
+/* A9 Zaustavi */
+.ask .stop { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface-2, var(--surface)); color: var(--ink); padding: 8px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+.ask .stop[hidden] { display: none; }
+.ask .stop span { width: 9px; height: 9px; border-radius: 2px; background: var(--warn); }
+.ask .stop:hover { border-color: var(--warn); }
+.ask:has(.stop:not([hidden])) button[type="submit"] { display: none; }
+
+/* B15 prečice */
+.kbd-hint { position: absolute; right: 16px; top: -20px; font-size: 11px; color: var(--muted); font-family: var(--mono, ui-monospace, monospace); pointer-events: none; opacity: 0; transition: opacity .2s; }
+.ask:focus-within .kbd-hint { opacity: .9; }
+.kbd-hint kbd { font: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+@media (max-width: 640px) { .kbd-hint { display: none; } }
+body:has(.convo:not([hidden])) .kbd-hint { display: none; }
+
+@media (prefers-reduced-motion: reduce) { .cite.stamp, .src summary .rel i, .steps li.on::before, .msg-a.streaming .text::after { animation: none; } }

@@ -169,6 +169,8 @@ def test_api_end_to_end(brain, tmp_path):
     assert c.get("/api/brifing", params={"uloga": "kancelarija"}).json()["uloga"] == "kancelarija"
     r = c.post("/api/pitaj", json={"pitanje": "Koliko iznosi dnevnica?", "uloga": "teren"})
     assert "event: done" in r.text
+    assert c.post("/api/pitaj", json={"pitanje": "Koliko iznosi dnevnica?", "uloga": "teren", "stil": "kratko"}).status_code == 200
+    assert c.post("/api/pitaj", json={"pitanje": "Koliko iznosi dnevnica?", "uloga": "teren", "stil": "pesma"}).status_code == 422
     brain.json_llm = FakeJson(NOTE)
     r = c.post("/api/sastanak", json={"transkript": TRANSCRIPT, "pristup": ["uprava"]})
     assert r.status_code == 200 and r.json()["projekat"] == "P-102"

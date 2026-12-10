@@ -1,7 +1,7 @@
 // Caches only the app shell. Answers, sources and briefings are never cached: company data must not
 // stay on a phone. Offline, API calls get a clear message instead of a hanging spinner.
-const SHELL = "mozak-shell-v4";
-const FILES = ["/", "/index.html", "/styles.css", "/extras.css", "/more.css", "/nocu.css", "/app.js", "/extras.js", "/more.js", "/manifest.webmanifest", "/icon-192.png",
+const SHELL = "mozak-shell-v5";
+const FILES = ["/", "/index.html", "/styles.css", "/extras.css", "/more.css", "/nocu.css", "/ux.css", "/app.js", "/extras.js", "/more.js", "/ux.js", "/manifest.webmanifest", "/icon-192.png",
   "/fonts/plex-latin-400.woff2", "/fonts/plex-latin-600.woff2", "/fonts/plex-latin-ext-400.woff2", "/fonts/plex-latin-ext-600.woff2"];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));

@@ -1,6 +1,8 @@
 """HTTP API + the static UI. Run: .venv/bin/uvicorn brain.api:app --port 8010"""
 from __future__ import annotations
 
+from typing import Literal
+
 import json
 import logging
 import os
@@ -44,6 +46,13 @@ class Pitanje(BaseModel):
     uloga: str
     istorija: list[Turn] = []
     izvor: str | None = Field(default=None, max_length=40)  # ask only this document
+    stil: Literal["kratko", "detaljno", "cinjenice"] | None = None  # "pokušaj ponovo" with another style
+
+
+# appended to the question the model sees; the log and "asked before" keep the employee's own words
+STILOVI = {"kratko": " (Odgovori kratko, u jednoj ili dve rečenice.)",
+           "detaljno": " (Odgovori detaljnije, sa svim koracima i rokovima iz izvora.)",
+           "cinjenice": " (Navedi samo činjenice iz izvora, kao kratku listu, bez objašnjavanja.)"}
 
 
 class Sastanak(BaseModel):
@@ -201,7 +210,7 @@ def create_app(brain: Brain | None = None, log: gaps.QuestionLog | None = None, 
         def sse():
             text = []
             try:
-                for kind, payload in brain.ask(p.pitanje, role, [t.model_dump() for t in p.istorija], today=today(), only=p.izvor):
+                for kind, payload in brain.ask(p.pitanje + STILOVI.get(p.stil or "", ""), role, [t.model_dump() for t in p.istorija], today=today(), only=p.izvor):
                     if kind == "token":
                         text.append(payload)
                     if kind == "done":

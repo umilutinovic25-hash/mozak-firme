@@ -137,18 +137,20 @@ function setTab(t, focusInput = true) {
 /* ---------- ask ---------- */
 $("#ask").onsubmit = (e) => { e.preventDefault(); const q = $("#q").value.trim(); if (q) ask(q); };
 
-async function ask(q) {
+let askCtl = null; // AbortController of the answer being written (Zaustavi / Esc)
+async function ask(q, opts = {}) {
   if (busy) return;
-  busy = true; $("#ask button[type=submit]").disabled = true; $("#q").value = ""; $("#empty").hidden = true;
+  busy = true; askCtl = new AbortController(); $("#ask button[type=submit]").disabled = true; $("#q").value = ""; $("#empty").hidden = true;
   const chat = $("#chat");
   chat.insertAdjacentHTML("beforeend", `<div class="msg-q">${esc(q)}</div>`);
   window.Extras?.onQuestion(chat.lastElementChild, q);
   const a = document.createElement("div");
   a.className = "msg-a"; a.innerHTML = `<div class="text"><div class="skel" aria-label="Model piše odgovor"><i></i><i></i><i></i></div></div>`;
   chat.append(a); a.scrollIntoView({ block: "end", behavior: "smooth" });
+  window.Ux?.start(a, q);
   let text = "";
   try {
-    const r = await fetch("/api/pitaj", authed({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pitanje: q, uloga: role, istorija: history, izvor: window.More?.askOnly()?.id || null }) }));
+    const r = await fetch("/api/pitaj", authed({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pitanje: q, uloga: role, istorija: history, izvor: window.More?.askOnly()?.id || null, stil: opts.stil || null }), signal: askCtl.signal }));
     if (!r.ok) throw new Error(`Greška ${r.status}`);
     const reader = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -160,17 +162,20 @@ async function ask(q) {
       while ((i = buf.indexOf("\n\n")) >= 0) {
         const block = buf.slice(0, i); buf = buf.slice(i + 2);
         const ev = /^event: (.*)$/m.exec(block)?.[1], data = JSON.parse(/^data: (.*)$/m.exec(block)?.[1] ?? "null");
-        if (ev === "token") { text += data; $(".text", a).innerHTML = liveHtml(text); }
-        else if (ev === "done") renderAnswer(a, text, data, q);
+        if (ev === "token") { if (!text) window.Ux?.firstToken(a); text += data; $(".text", a).innerHTML = liveHtml(text); }
+        else if (ev === "done") { renderAnswer(a, text, data, q); window.Ux?.done(a, text, data, q); }
         else if (ev === "error") throw new Error(data);
       }
     }
   } catch (err) {
+    if (err.name === "AbortError") { window.Ux?.stopped(a, text); return; }
     $(".text", a).innerHTML = `<span class="error">Model trenutno ne odgovara (${esc(err.message)}). Proveri da li radi Ollama.</span>`;
   } finally {
-    busy = false; $("#ask button[type=submit]").disabled = false; $("#q").focus();
+    busy = false; askCtl = null; $("#ask button[type=submit]").disabled = false; $("#q").focus();
+    window.Ux?.idle(a);
   }
 }
+window.App = { ask, stop: () => askCtl?.abort(), isBusy: () => busy, role: () => role };
 
 // while the answer streams, [n] already shows as a citation chip (not clickable until the answer is checked)
 function liveHtml(text) {
