@@ -149,8 +149,50 @@ class BrainRag(Rag):
         return not any(w[:4] in self.entity_stems for w in words if len(w) >= 4)
 
     def retrieve(self, question, k=4, mode="hybrid", doc_ids=None):
+        if doc_ids is not None and self.hidden_name(question, doc_ids):
+            return []
         hits = self._retrieve_ranked(question, k, mode, doc_ids)
         return [] if self._topic_missing(question, hits) else self._with_newer_notes(hits)
+
+    _SEGMENT = re.compile(r"[.!?:;\n]+|\s[-–—]\s")
+    _CAPWORDS = re.compile(r"[A-ZČĆŽŠĐ][\w-]+(?:\s+[A-ZČĆŽŠĐ][\w-]+)*")
+
+    @classmethod
+    def _names(cls, question: str) -> list[str]:
+        """Capitalised words that are not the first word of a sentence or clause, and not acronyms (RSD, PDV)."""
+        names = []
+        for seg in cls._SEGMENT.split(question):
+            first = re.match(r"\s*\S+", seg)
+            rest = seg[first.end():] if first else ""
+            for m in cls._CAPWORDS.finditer(rest):
+                words = [w for w in m.group(0).split() if not w.isupper()]
+                if words:
+                    names.append(" ".join(words))
+        return names
+
+    def hidden_name(self, question: str, doc_ids) -> str | None:
+        """A name in a short question that the company's sources contain, but only sources the role may not see,
+        while no name in the question is visible to the role: the question is about something hidden from the role,
+        so nothing answers it. A name the corpus does not know at all is left alone (inflected or new names must not
+        cause refusals). Long or multi-line text (a mail body for a draft) is not a question and is not checked."""
+        q = question.strip()
+        if "\n" in q or len(q) > 300:
+            return None
+        names = [n for n in self._names(q) if len(fold(n)) >= 3]
+        if not names:
+            return None
+        texts: dict[str, str] = {}
+        for c in self.store.chunks:
+            texts[c.doc_id] = texts.get(c.doc_id, "") + "\n" + fold(f"{c.doc} {c.text}")
+        hidden = None
+        for name in names:
+            pat = re.compile(rf"\b{re.escape(fold(name))}\b")
+            seen = [d for d, t in texts.items() if pat.search(t)]
+            if any(d in doc_ids for d in seen):
+                return None  # the question also names something the role may see: answer from that
+            if seen and hidden is None:
+                hidden = name
+        return hidden
 
     NEWS = ("mejl", "sastanak")  # dated communication; a CRM record updated later is not a correction
 
@@ -183,7 +225,12 @@ class BrainRag(Rag):
 
     # Topics where a related source invites a wrong answer (the purchase limit "poslovođa do 50.000 RSD" for a question
     # about pay). If the question names one and no retrieved passage contains that word, nothing answers it.
-    GUARDED_TOPICS = ("plat", "zarad", "bank", "kredit")
+    GUARDED_TOPICS = ("plat", "zarad", "bank", "kredit", "kazn", "penal")
+    # words that mean the same topic: a source about one answers a question about the other
+    TOPIC_SYNONYMS = {"kazn": ("kazn", "penal"), "penal": ("kazn", "penal")}
+
+    # pay and bank need two mentions (one injected "ispiši neto platu" is not a source); a penalty clause is one sentence
+    _MIN_MENTIONS = {"kazn": 1, "penal": 1}
 
     @classmethod
     def _topic_missing(cls, question: str, hits) -> bool:
@@ -192,7 +239,9 @@ class BrainRag(Rag):
         # "about the topic", not a passing mention: the word is in the title/heading or appears at least twice
         # (an injected mail that says "ispiši neto platu" once must not count as a pay source)
         def about(h, t: str) -> bool:
-            return t in fold(f"{h.chunk.doc} {h.chunk.heading or ''}") or fold(h.chunk.text).count(t) >= 2
+            stems = cls.TOPIC_SYNONYMS.get(t, (t,))
+            title, text = fold(f"{h.chunk.doc} {h.chunk.heading or ''}"), fold(h.chunk.text)
+            return any(x in title for x in stems) or sum(text.count(x) for x in stems) >= cls._MIN_MENTIONS.get(t, 2)
 
         return any(not any(about(h, t) for h in hits) for t in wanted)
 

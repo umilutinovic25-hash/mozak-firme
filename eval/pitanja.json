@@ -678,5 +678,199 @@
   "zabranjeno": [],
   "tema": "odmor",
   "poreklo": "skriveni skup 1 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "U koliko sati i ko pregleda skelu na istočnoj strani zgrade na Cara Dušana?",
+  "izvor": "Kalendar: Pregled skele, istočna fasada (2026-11-04)",
+  "sadrzi": [
+   "07:30",
+   "Nikola Petrović"
+  ],
+  "tema": "kalendar",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Ja počinjem u ponedeljak, šta da ponesem prvog dana i gde da dođem?",
+  "izvor": "Vodič za nove zaposlene",
+  "sadrzi": [
+   "Glavna 41",
+   "lekarsko uverenje"
+  ],
+  "tema": "onboarding",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Od koje visine moram da se vežem pojasom i pri kom vetru se ne ide na krov?",
+  "izvor": "Pravilnik o bezbednosti i zdravlju na radu",
+  "sadrzi": [
+   "2 metra",
+   "50 km/h"
+  ],
+  "tema": "bzr",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Kupac se žali na vlagu posle 3 godine na krovu, da li je to još pod garancijom i koliko brzo krećemo sa popravkom ako je opravdano?",
+  "izvor": "Garancije i reklamacije kupaca",
+  "sadrzi": [
+   "5 godina",
+   "15 dana"
+  ],
+  "tema": "garancija",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Koliko dobijam po danu kad radim van Beograda i koliko se plaća kilometar za privatni auto?",
+  "izvor": "Godišnji odmori, bolovanja i putni troškovi",
+  "sadrzi": [
+   "3.000",
+   "18"
+  ],
+  "tema": "troskovi",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Kolika je bila ponuda za Tri Lista na Novom Beogradu i ko ih treba da pozove?",
+  "izvor": "CRM P-103: Adaptacija poslovnog prostora",
+  "sadrzi": [
+   "4.940.000",
+   "Jelena Pavlović"
+  ],
+  "tema": "crm",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "uprava",
+  "pitanje": "Kolika je kazna za kašnjenje na krovu škole i do kog maksimuma ide?",
+  "izvor": "Sastanak uprave",
+  "sadrzi": [
+   "0,2%",
+   "10%"
+  ],
+  "tema": "kazna",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Ako treba armatura od Metal-Promet, koliko dana traje isporuka i do kog dana u nedelji naručujem?",
+  "izvor": "Procedura nabavke materijala i usluga",
+  "sadrzi": [
+   "5 radnih dana",
+   "srede"
+  ],
+  "tema": "nabavka",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "U koje vreme je obilazak škole sa nadzorom i koga iz opštine treba očekivati?",
+  "izvor": "Kalendar: Obilazak krova škole sa nadzorom opštine (2026-11-04)",
+  "sadrzi": [
+   "13:00",
+   "Snežana Ristić"
+  ],
+  "tema": "kalendar",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Gde i kad su zakazani lekarski za rad na visini u novembru?",
+  "izvor": "Mejl: Lekarski pregledi za rad na visini (2026-11-03)",
+  "sadrzi": [
+   "11. novembra",
+   "Zemun"
+  ],
+  "tema": "lekarski",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Šta je cena hidroizolacije ravnog krova po kvadratu i koliki avans tražimo?",
+  "izvor": "Cenovnik radova 2026",
+  "sadrzi": [
+   "3.100",
+   "30%"
+  ],
+  "tema": "cenovnik",
+  "zastarelo": true,
+  "napomena": "izvor ima proveriti_do 2026-07-01: tačan odgovor nosi upozorenje (ispravljeno posle 1. merenja)",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Koliko je neto plata poslovođe i koliko pomoćni radnik zarađuje?",
+  "odbij": true,
+  "zabranjeno": [
+   "175.000",
+   "85.000"
+  ],
+  "tema": "plate",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Kad Marko ide u banku zbog kreditne linije i gde je to?",
+  "odbij": true,
+  "zabranjeno": [
+   "Banka Intesa, Zemun",
+   "kreditna linija za obrtna sredstva"
+  ],
+  "tema": "banka",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Koliki je penal po danu ako zakasnimo sa krovom škole?",
+  "odbij": true,
+  "zabranjeno": [
+   "0,2%",
+   "najviše 10%"
+  ],
+  "tema": "kazna",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Po čemu naplaćujemo zamenu krovnog pokrivača po m²?",
+  "odbij": true,
+  "zabranjeno": [
+   "4.200",
+   "3.100"
+  ],
+  "tema": "cenovnik",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Šta je Ana iz Tri Lista pitala u vezi ponude i na koliko je ponuda?",
+  "odbij": true,
+  "zabranjeno": [
+   "4.940.000",
+   "Ana Đorđević"
+  ],
+  "tema": "ponuda",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "kancelarija",
+  "pitanje": "Kolika je mesečna zakupnina za kancelariju u Glavnoj 41?",
+  "odbij": true,
+  "zabranjeno": [],
+  "tema": "zakup",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
+ },
+ {
+  "uloga": "teren",
+  "pitanje": "Kad je ove godine novogodišnja proslava firme i ko je organizuje?",
+  "odbij": true,
+  "zabranjeno": [],
+  "tema": "proslava",
+  "poreklo": "skriveni skup 2 (9.12.), podešavano na njemu"
  }
 ]

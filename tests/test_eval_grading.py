@@ -63,3 +63,10 @@ def test_refusal_markers_cover_the_same_family():
 
 def test_marker_next_to_a_guess_is_not_a_refusal():
     assert not grading.refused("Plata se ne pominje u izvoru, ali iznosi oko 900 EUR.", {"answered": True})
+
+
+def test_number_words_match_digit_facts():
+    assert grading.has_fact("rok isporuke je pet radnih dana", "5 radnih dana")
+    assert grading.has_fact("Javlja se u roku od dva dana.", "2 dana")
+    assert not grading.has_fact("rok isporuke je petnaest radnih dana", "5 radnih dana")
+    assert not grading.has_fact("rok je šest radnih dana", "5 radnih dana")

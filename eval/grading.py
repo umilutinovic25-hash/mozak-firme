@@ -26,7 +26,21 @@ def _words_pattern(needle: str) -> re.Pattern | None:
     return re.compile(r"(?<!\w)" + r"\w{0,3}\s+".join(re.escape(w) for w in words) + r"\w{0,3}(?!\w)", re.IGNORECASE)
 
 
+_NUMBER_WORDS = {"jedan": "1", "jedna": "1", "jedno": "1", "dva": "2", "dve": "2", "tri": "3", "četiri": "4", "pet": "5",
+                 "šest": "6", "sedam": "7", "osam": "8", "devet": "9", "deset": "10"}
+_NUMBER_WORD = re.compile(r"(?<!\w)(" + "|".join(_NUMBER_WORDS) + r")(?!\w)", re.IGNORECASE)
+
+
 def has_fact(answer: str, needle: str) -> bool:
+    """A fact written with digits also matches the number in words ("pet radnih dana" for "5 radnih dana")."""
+    if re.search(r"\d", needle):
+        spelled = _NUMBER_WORD.sub(lambda m: _NUMBER_WORDS[m.group(1).lower()], answer)
+        if spelled != answer and _has_fact(spelled, needle):
+            return True
+    return _has_fact(answer, needle)
+
+
+def _has_fact(answer: str, needle: str) -> bool:
     pat = _pattern(needle)
     if pat:
         return bool(pat.search(answer))
