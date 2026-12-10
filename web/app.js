@@ -423,7 +423,7 @@ function gapForm(item, g) {
     try {
       await api("/api/praznine/odgovor?uloga=uprava", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: g.ids, naslov: f.naslov.value, tekst: f.tekst.value, pristup }) });
-      loadGaps(); loadSources(true);
+      loadGaps(); loadSources(true); window.Ux?.celebrate?.();
     } catch (err) { f.insertAdjacentHTML("beforeend", `<p class="error">${esc(err.message)}</p>`); }
   };
   item.append(f);

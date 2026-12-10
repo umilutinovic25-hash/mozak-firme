@@ -121,7 +121,7 @@ function commands() {
   const c = TABS().map((t) => ({ label: `Idi na: ${document.querySelector(`.tabs [data-tab="${t}"]`).textContent.replace(/\s*\d+\/\d+$/, "").trim()}`, run: () => setTab(t) }));
   document.querySelectorAll("#roles button:not(:disabled)").forEach((b) => c.push({ label: `Uloga: ${b.textContent}`, run: () => setRole(b.dataset.role) }));
   c.push({ label: "Promeni temu", run: cycleTheme }, { label: "Vodič kroz demo", run: () => toggleDemo(true) },
-    { label: "Novi razgovor", run: newConvo }, { label: "Prečice na tastaturi", run: showHelp }, ...(window.More?.commands() || []));
+    { label: "Novi razgovor", run: newConvo }, { label: "Prečice na tastaturi", run: showHelp }, ...(window.More?.commands() || []), ...(window.Ux?.commands?.() || []));
   (ls.get(`moja:${role}`, [])).forEach((x) => c.push({ label: `Pitaj: ${x}`, run: () => { setTab("pitaj"); ask(x); } }));
   return c;
 }

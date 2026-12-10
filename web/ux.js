@@ -267,3 +267,143 @@
     .observe($("#izvori"), { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   document.addEventListener("click", (e) => { if (e.target.closest("#roles button")) { document.querySelectorAll(".plan, .bento, .gantt").forEach((x) => x.remove()); } }, true);
 })();
+
+/* ---------- R3: atmosfera (A4 kinetički naslov, A5 reflektor, A6 svetla ivica, A7 lebdeći prazan ekran, A18–A30) ---------- */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fine = matchMedia("(pointer: fine)").matches;
+  const root = document.documentElement;
+  const get = (k, d) => { try { return localStorage.getItem("ux:" + k) ?? d; } catch { return d; } };
+  const set = (k, v) => { try { localStorage.setItem("ux:" + k, v); } catch {} };
+
+  /* A21 ton reflektora po satu: jutro toplo-žuto, dan neutralno, noć narandžasto */
+  function tone() {
+    const h = new Date().getHours();
+    root.dataset.doba = h >= 6 && h < 11 ? "jutro" : h >= 11 && h < 18 ? "dan" : "noc";
+  }
+  tone(); setInterval(tone, 10 * 60e3);
+
+  /* A4 kinetički naslov */
+  const em = $(".empty .hero em");
+  if (em && !reduce) {
+    const words = ["na jedno pitanje.", "u jednoj rečenici.", "sa izvorom uz svaki broj.", "na jedno pitanje."];
+    let i = 0;
+    em.setAttribute("aria-live", "off");
+    setInterval(() => {
+      if ($("#empty")?.hidden || document.hidden) return;
+      i = (i + 1) % (words.length - 1);
+      em.classList.add("out");
+      setTimeout(() => { em.textContent = words[i]; em.classList.remove("out"); }, 260);
+    }, 3400);
+  }
+
+  /* A5 reflektor koji prati kursor + A6 svetla ivica ispod kursora */
+  if (fine && !reduce) {
+    let raf = 0, x = 0, y = 0;
+    document.addEventListener("pointermove", (e) => {
+      x = e.clientX; y = e.clientY;
+      if (!raf) raf = requestAnimationFrame(() => {
+        raf = 0;
+        root.style.setProperty("--mx", x + "px"); root.style.setProperty("--my", y + "px");
+        const el = document.elementFromPoint(x, y)?.closest(".card, .tile, .msg-a, .gantt, .room");
+        if (el) { const r = el.getBoundingClientRect(); el.style.setProperty("--lx", (x - r.left) + "px"); el.style.setProperty("--ly", (y - r.top) + "px"); }
+      });
+    }, { passive: true });
+    root.classList.add("spot");
+  }
+
+  /* A7 lebdeći izvori na praznom ekranu (reaguju na miša) */
+  const empty = $("#empty");
+  if (empty && !$(".floaters")) {
+    const ICONS = [["dokument", "M4 2h6l3 3v9H4z M10 2v3h3"], ["mejl", "M2 4h12v8H2z M2 4l6 5 6-5"], ["kalendar", "M3 3h10v10H3z M3 6h10 M6 2v2 M10 2v2"],
+      ["sastanak", "M5 6a2 2 0 1 0 0-.1 M11 6a2 2 0 1 0 0-.1 M2 13c0-2 2-3 3-3s3 1 3 3 M8 13c0-2 2-3 3-3s3 1 3 3"], ["crm", "M2 13V7l6-4 6 4v6z M6 13V9h4v4"]];
+    empty.insertAdjacentHTML("afterbegin", `<div class="floaters" aria-hidden="true">${ICONS.map(([n, d], k) => `<span class="fl f${k}" title="${n}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="${d}"/></svg></span>`).join("")}</div>`);
+    if (fine && !reduce) empty.addEventListener("pointermove", (e) => {
+      const r = empty.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - .5, dy = (e.clientY - r.top) / r.height - .5;
+      empty.style.setProperty("--px", dx.toFixed(3)); empty.style.setProperty("--py", dy.toFixed(3));
+    });
+  }
+
+  /* A19 rolo-vrata pri promeni uloge */
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("#roles button");
+    if (!b || reduce || b.getAttribute("aria-checked") === "true") return;
+    const m = $("main"); m.classList.remove("shutter"); void m.offsetWidth; m.classList.add("shutter");
+  }, true);
+
+  /* A20 klik i haptika (podrazumevano isključeno; uključuje se u podešavanjima) */
+  let actx = null;
+  function feel() {
+    if (get("haptika", "0") === "1" && navigator.vibrate) navigator.vibrate(12);
+    if (get("zvuk", "0") !== "1") return;
+    try {
+      actx ||= new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = "square"; o.frequency.value = 1800; g.gain.setValueAtTime(.04, actx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + .05);
+      o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + .06);
+    } catch {}
+  }
+  $("#ask")?.addEventListener("submit", feel, true);
+
+  /* A23 nalepnice umesto sistemskih tooltipa */
+  if (fine) {
+    const tip = document.createElement("div"); tip.className = "tape-tip"; tip.hidden = true; tip.setAttribute("role", "tooltip"); document.body.append(tip);
+    let cur = null;
+    document.addEventListener("pointerover", (e) => {
+      const el = e.target.closest("[title]:not(svg [title]):not(.fl)");
+      if (!el || el === cur) return;
+      cur = el; el.dataset.tip = el.getAttribute("title"); el.removeAttribute("title");
+      tip.textContent = el.dataset.tip; tip.hidden = false;
+      const r = el.getBoundingClientRect();
+      tip.style.left = Math.min(innerWidth - 12, Math.max(12, r.left + r.width / 2)) + "px"; tip.style.top = (r.bottom + 8) + "px";
+    });
+    document.addEventListener("pointerout", (e) => {
+      if (!cur || cur.contains(e.relatedTarget)) return;
+      cur.setAttribute("title", cur.dataset.tip); delete cur.dataset.tip; cur = null; tip.hidden = true;
+    });
+  }
+
+  /* A26 ekran za učitavanje: skica zgrade se crta (jednom po sesiji) */
+  let firstLoad = true; try { firstLoad = !sessionStorage.getItem("ux:ucitano"); sessionStorage.setItem("ux:ucitano", "1"); } catch {}
+  if (firstLoad && !reduce) {
+    const o = document.createElement("div"); o.className = "boot"; o.setAttribute("aria-hidden", "true");
+    o.innerHTML = `<svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M10 82h100 M22 82V40l18-12 18 12v42 M58 82V22h40v60 M30 50h8 M30 62h8 M66 32h8 M82 32h8 M66 46h8 M82 46h8 M66 60h8 M82 60h8 M74 82V70h8v12 M40 28V14h22v8 M62 14h30"/></svg><span>Mozak firme</span>`;
+    document.body.append(o);
+    setTimeout(() => o.classList.add("done"), 1100); setTimeout(() => o.remove(), 1500);
+  }
+
+  /* A27 šrafovi kad uprava zatvori prazninu */
+  function celebrate() {
+    if (reduce) return;
+    const box = document.createElement("div"); box.className = "screws"; box.setAttribute("aria-hidden", "true");
+    box.innerHTML = Array.from({ length: 18 }, (_, i) => `<i class="s${i % 6}"></i>`).join("");
+    document.body.append(box);
+    box.querySelectorAll("i").forEach((s) => { s.style.setProperty("--dx", (Math.random() * 2 - 1).toFixed(2)); s.style.setProperty("--r", Math.round(Math.random() * 720 - 360) + "deg"); s.style.setProperty("--t", (0.9 + Math.random() * 0.6).toFixed(2) + "s"); });
+    setTimeout(() => box.remove(), 1800);
+  }
+
+  /* A29 prikaz za TV: brifing preko celog ekrana, sekcije se smenjuju */
+  let tv = null;
+  function tvMode(on) {
+    if (!on) { clearInterval(tv); tv = null; root.classList.remove("tv"); document.exitFullscreen?.().catch?.(() => {}); return; }
+    document.querySelector('.tabs [data-tab="brifing"]')?.click();
+    root.classList.add("tv"); root.requestFullscreen?.().catch?.(() => {});
+    let k = 0;
+    const show = () => { const secs = [...document.querySelectorAll("#brifing-body > *")].filter((x) => !x.matches("p.muted, .skeleton")); if (!secs.length) return; secs.forEach((x, j) => x.classList.toggle("tv-on", j === k % secs.length)); k++; };
+    const wait = setInterval(() => { if (!tv) return clearInterval(wait); if (!document.querySelector("#brifing-body > .tv-on")) show(); else clearInterval(wait); }, 300);
+    tv = setInterval(show, 12000);
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tv) tvMode(false); });
+  if (new URLSearchParams(location.search).get("tv") === "1") setTimeout(() => tvMode(true), 1200);
+
+  /* podešavanja (gustina, veličina, kontrast, pismo dolaze u R5; ovde zvuk i haptika) */
+  function commands() {
+    return [
+      { label: "Prikaz za TV u kancelariji (brifing)", run: () => tvMode(true) },
+      { label: `Zvuk klika: ${get("zvuk", "0") === "1" ? "isključi" : "uključi"}`, run: () => { set("zvuk", get("zvuk", "0") === "1" ? "0" : "1"); feel(); } },
+      { label: `Vibracija na telefonu: ${get("haptika", "0") === "1" ? "isključi" : "uključi"}`, run: () => set("haptika", get("haptika", "0") === "1" ? "0" : "1") },
+    ];
+  }
+  Object.assign(window.Ux, { celebrate, commands, tvMode, feel });
+})();
