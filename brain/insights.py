@@ -461,11 +461,16 @@ class ConvoStore:
         self._t.append({"id": cid, "uloga": role, "vreme": datetime.now().isoformat(timespec="seconds"), "poruke": rows})
         return cid
 
-    def load(self, cid: str, role: str) -> dict:
+    VALID = timedelta(days=7)
+
+    def load(self, cid: str, role: str, now: datetime | None = None) -> dict:
         d = self._t.get(cid) if CONVO_ID.fullmatch(cid) else None
         if d is None or d["uloga"] != role:
             raise ExtraError("Razgovor ne postoji", 404)  # same answer for another role and a missing link
-        return {k: v for k, v in d.items() if k != "id"}
+        until = datetime.fromisoformat(d["vreme"]) + self.VALID
+        if (now or datetime.now()) > until:  # only the right role learns that the link existed and expired
+            raise ExtraError("Link je istekao: podeljen razgovor važi 7 dana.", 410)
+        return {**{k: v for k, v in d.items() if k != "id"}, "vazi_do": until.isoformat(timespec="seconds")}
 
 
 # ---- 22 weekly plan ------------------------------------------------------------------------------------

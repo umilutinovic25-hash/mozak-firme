@@ -693,7 +693,7 @@ function initGestures() {
 window.Extras = {
   openSource, openPanel, closePanel, toast, post, plural, renderProjects, showProject, newConvo, cycleTheme,
   onQuestion, afterAnswer, afterRefused, afterBrief, afterMeeting, afterSources, afterReport,
-  onHistory: updateConvo,
+  onHistory: updateConvo, refreshWatch,
   onRole() { renderSaved(); updateConvo(); refreshWatch(); closePanel(); if (!$("#projekti").hidden) renderProjects(); if (!$("#uvod").hidden) renderOnboarding(); if (!$("#provera").hidden) $("#chk-out").innerHTML = ""; },
   onTab(t) { if (t === "projekti") renderProjects(); else if (t === "uvod") renderOnboarding(); else if (t === "provera") renderCheck(); },
 };

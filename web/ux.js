@@ -694,3 +694,227 @@
     commands: () => [...(prevCmds?.() || []), { label: "Istorija pitanja", run: openHist }, { label: "Ruke zauzete (glas)", run: () => handsFree(true) }],
   });
 })();
+
+/* ---------- R5: tim i prilagođavanje (B20 ispravka vlasniku, B22 pitaj kolegu, B24 obaveštenja o praćenim temama,
+   B25 veličina i gustina, B26 visok kontrast, B27 ćirilica, B28 uvoz/izvoz, B29 prevlačenje bilo gde, B30 status) ---------- */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+  const toast = (m) => window.Extras?.toast?.(m);
+  const role = () => window.App.role();
+  const root = document.documentElement;
+
+  /* B25 + B26: veličina slova, gustina, visok kontrast (čuva se na uređaju) */
+  const SIZES = { manja: "15px", normalna: "", veca: "18px", najveca: "20px" };
+  function applyPrefs() {
+    const size = ls.get("ux:velicina", "normalna");
+    if (SIZES[size]) root.style.setProperty("font-size", SIZES[size]); else root.style.removeProperty("font-size");
+    root.dataset.gustina = ls.get("ux:gustina", "udobno");
+    root.classList.toggle("contrast", ls.get("ux:kontrast", false));
+  }
+  applyPrefs();
+
+  /* B27 ćirilica: prikaz se preslovljava, a tekst u poljima, šifre (P-101), linkovi i kod ostaju latinicom */
+  const L2C = { lj: "љ", nj: "њ", dž: "џ", Lj: "Љ", Nj: "Њ", Dž: "Џ", LJ: "Љ", NJ: "Њ", DŽ: "Џ" };
+  const ONE = { a: "а", b: "б", v: "в", g: "г", d: "д", đ: "ђ", e: "е", ž: "ж", z: "з", i: "и", j: "ј", k: "к", l: "л", m: "м", n: "н", o: "о", p: "п", r: "р", s: "с", t: "т", ć: "ћ", u: "у", f: "ф", h: "х", c: "ц", č: "ч", š: "ш" };
+  Object.entries({ ...ONE }).forEach(([k, v]) => (ONE[k.toUpperCase()] = v.toUpperCase()));
+  const KEEP = /(P-\d{3}|https?:\/\/\S+|\S+@\S+\.\S+|\b[A-Z]{2,}\b|\.(pdf|ics|json|md|txt)\b|\b[A-Za-z]+\d+\w*)/g;
+  function cyr(text) {
+    return text.split(KEEP).map((part, i) => (i % 2 === 1 || !part ? part : part.replace(/(lj|nj|dž|Lj|Nj|Dž|LJ|NJ|DŽ)|([a-zA-ZčćžšđČĆŽŠĐ])/g, (m, dg, ch) => (dg ? L2C[dg] : ONE[ch] ?? ch)))).join("");
+  }
+  const original = new WeakMap(), SKIP = "script,style,textarea,input,code,kbd,pre,svg,.mono,[data-latin]";
+  function walk(node) {
+    const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (!t.nodeValue.trim() || t.parentElement?.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    let t; while ((t = w.nextNode())) { if (!original.has(t)) original.set(t, t.nodeValue); const c = cyr(original.get(t)); if (t.nodeValue !== c) t.nodeValue = c; }
+    node.querySelectorAll?.("[placeholder],[aria-label],[title]").forEach((el) => ["placeholder", "aria-label", "title"].forEach((a) => {
+      const v = el.getAttribute(a); if (!v) return; const k = "data-lat-" + a;
+      if (!el.hasAttribute(k)) el.setAttribute(k, v); el.setAttribute(a, cyr(el.getAttribute(k)));
+    }));
+  }
+  let cyrObs = null;
+  function setScript(c) {
+    ls.set("ux:pismo", c ? "cir" : "lat"); root.lang = c ? "sr-Cyrl" : "sr-Latn";
+    if (c) {
+      walk(document.body);
+      cyrObs ||= new MutationObserver((ms) => { cyrObs.disconnect(); ms.forEach((m) => m.type === "characterData" ? (original.set(m.target, m.target.nodeValue), walk(m.target.parentElement || document.body)) : m.addedNodes.forEach((n) => n.nodeType === 1 ? walk(n) : n.nodeType === 3 && n.parentElement && walk(n.parentElement))); cyrObs.observe(document.body, { childList: true, subtree: true, characterData: true }); });
+      cyrObs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    } else {
+      cyrObs?.disconnect(); cyrObs = null;
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let t;
+      while ((t = w.nextNode())) if (original.has(t)) t.nodeValue = original.get(t);
+      document.querySelectorAll("[data-lat-placeholder],[data-lat-aria-label],[data-lat-title]").forEach((el) => ["placeholder", "aria-label", "title"].forEach((a) => { const k = "data-lat-" + a; if (el.hasAttribute(k)) { el.setAttribute(a, el.getAttribute(k)); el.removeAttribute(k); } }));
+    }
+  }
+  if (ls.get("ux:pismo", "lat") === "cir") setTimeout(() => setScript(true), 300);
+
+  /* B28 uvoz/izvoz: lična podešavanja, sačuvana i praćena pitanja, istorija i trenutni razgovor */
+  const KEYS = /^(ux:|moja:|prati:|tema$)/;
+  function exportData() {
+    const store = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (KEYS.test(k)) store[k] = localStorage.getItem(k); }
+    const chat = [...document.querySelectorAll("#chat .msg-q, #chat .msg-a")].map((m) => ({ ko: m.matches(".msg-q") ? "pitanje" : "odgovor", tekst: (m.querySelector(".text") || m).innerText.trim().slice(0, 6000) }));
+    const blob = new Blob([JSON.stringify({ app: "mozak-firme", verzija: 1, izvezeno: new Date().toISOString(), uloga: role(), podesavanja: store, razgovor: chat }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `mozak-firme-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function importData(file) {
+    if (file.size > 2e6) return toast("Fajl je prevelik (najviše 2 MB).");
+    file.text().then((t) => {
+      let d; try { d = JSON.parse(t); } catch { return toast("To nije ispravan izvoz Mozga firme."); }
+      if (d?.app !== "mozak-firme" || typeof d.podesavanja !== "object") return toast("To nije ispravan izvoz Mozga firme.");
+      let n = 0;
+      for (const [k, v] of Object.entries(d.podesavanja)) if (KEYS.test(k) && typeof v === "string" && v.length < 200000) { try { localStorage.setItem(k, v); n++; } catch {} }
+      applyPrefs(); toast(`Uvezeno ${n} podešavanja. Osveži stranicu da se sve primeni.`);
+    });
+  }
+
+  /* B30 status sistema */
+  async function status() {
+    const out = { ok: false, izvori: null, otisak: null, zdravlje: null };
+    try { out.ok = (await fetch("/ready", { cache: "no-store" })).ok; } catch {}
+    try { const i = await window.App.api("/api/info"); out.izvori = i.izvori; out.otisak = i.otisak; out.po_tipu = i.po_tipu; } catch {}
+    if (role() === "uprava") try { out.zdravlje = await window.App.api("/api/zdravlje?uloga=uprava"); } catch {}
+    return out;
+  }
+  const dot = document.createElement("button"); dot.type = "button"; dot.className = "sys-dot"; dot.setAttribute("aria-label", "Stanje sistema");
+  dot.innerHTML = `<i aria-hidden="true"></i><span>sistem</span>`;
+  $("#strip")?.after(dot);
+  async function refreshDot() { const s = await status(); dot.classList.toggle("bad", !s.ok); dot.querySelector("span").textContent = s.ok ? "sistem radi" : "model ne odgovara"; return s; }
+  refreshDot(); setInterval(() => !document.hidden && refreshDot(), 60e3);
+  dot.onclick = () => openSettings("status");
+
+  /* podešavanja: jedan dijalog za B25–B28, B30 i opcije iz R3/R4 */
+  const dlg = document.createElement("dialog"); dlg.className = "settings"; dlg.setAttribute("aria-label", "Podešavanja"); document.body.append(dlg);
+  const seg = (name, cur, opts) => `<div class="seg" role="radiogroup" aria-label="${esc(name)}">${opts.map(([v, l]) => `<button type="button" role="radio" data-set="${esc(name)}" data-v="${esc(v)}" aria-checked="${v === cur}">${esc(l)}</button>`).join("")}</div>`;
+  async function openSettings(focus) {
+    const s = await status();
+    const z = s.zdravlje;
+    dlg.innerHTML = `<form method="dialog" class="st-top"><strong>Podešavanja</strong><button class="ghost small" value="x">Zatvori</button></form>
+      <section><h3>Prikaz</h3>
+        <label>Veličina slova</label>${seg("velicina", ls.get("ux:velicina", "normalna"), [["manja", "Manja"], ["normalna", "Normalna"], ["veca", "Veća"], ["najveca", "Najveća"]])}
+        <label>Gustina</label>${seg("gustina", ls.get("ux:gustina", "udobno"), [["udobno", "Udobno"], ["kompaktno", "Kompaktno"]])}
+        <label>Pismo</label>${seg("pismo", ls.get("ux:pismo", "lat"), [["lat", "Latinica"], ["cir", "Ћирилица"]])}
+        <label class="tg"><input type="checkbox" data-tg="kontrast" ${ls.get("ux:kontrast", false) ? "checked" : ""}> Visok kontrast (rad na suncu)</label>
+      </section>
+      <section><h3>Zvuk i glas</h3>
+        <label class="tg"><input type="checkbox" data-tg="glasno" ${ls.get("ux:glasno", false) ? "checked" : ""}> Čitaj odgovore naglas</label>
+        <label class="tg"><input type="checkbox" data-raw="ux:zvuk" ${localStorage.getItem("ux:zvuk") === "1" ? "checked" : ""}> Zvuk klika pri slanju</label>
+        <label class="tg"><input type="checkbox" data-raw="ux:haptika" ${localStorage.getItem("ux:haptika") === "1" ? "checked" : ""}> Vibracija na telefonu</label>
+      </section>
+      <section><h3>Moji podaci na ovom uređaju</h3>
+        <p class="muted">Sačuvana i praćena pitanja, istorija, podešavanja i trenutni razgovor. Ništa se ne šalje serveru.</p>
+        <div class="row"><button type="button" class="small" data-act="export">Izvezi (JSON)</button><button type="button" class="ghost small" data-act="print">Sačuvaj razgovor kao PDF</button><label class="ghost small btn-like">Uvezi<input type="file" accept="application/json,.json" data-act="import" hidden></label></div>
+      </section>
+      <section id="st-status"><h3>Stanje sistema</h3>
+        <ul class="st-list">
+          <li><span>Model i pretraga</span><b class="${s.ok ? "ok" : "bad"}">${s.ok ? "radi" : "ne odgovara"}</b></li>
+          <li><span>Izvori u indeksu</span><b>${s.izvori ?? "?"}</b></li>
+          ${s.po_tipu ? `<li><span>Po tipu</span><b>${esc(Object.entries(s.po_tipu).map(([k, v]) => `${k} ${v}`).join(" · "))}</b></li>` : ""}
+          ${z ? `<li><span>Pitanja (od pokretanja)</span><b>${esc(z.pitanja ?? z.ukupno ?? "?")}</b></li><li><span>Indeks prema korpusu</span><b>${esc(z.indeks?.uskladjen === false ? "treba osvežiti" : "usklađen")}</b></li>` : ""}
+          <li><span>Verzija</span><b class="mono">${esc(s.otisak || "?")}</b></li>
+        </ul>
+      </section>`;
+    dlg.showModal();
+    if (focus === "status") dlg.querySelector("#st-status").scrollIntoView({ block: "start" });
+  }
+  dlg.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-set]");
+    if (b) {
+      b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+      const k = b.dataset.set, v = b.dataset.v;
+      if (k === "pismo") setScript(v === "cir"); else { ls.set("ux:" + k, v); applyPrefs(); }
+    }
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "export") exportData();
+    if (act === "print") { dlg.close(); setTimeout(() => window.print(), 100); }
+    if (e.target === dlg) dlg.close();  // klik na pozadinu
+  });
+  dlg.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.dataset.tg) { ls.set("ux:" + t.dataset.tg, t.checked); applyPrefs(); }
+    if (t.dataset.raw) localStorage.setItem(t.dataset.raw, t.checked ? "1" : "0");
+    if (t.dataset.act === "import" && t.files[0]) importData(t.files[0]);
+  });
+  const gb = document.createElement("button"); gb.type = "button"; gb.className = "icon-btn"; gb.id = "btn-settings";
+  gb.setAttribute("aria-label", "Podešavanja"); gb.title = "Podešavanja";
+  gb.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>`;
+  $("#btn-theme").before(gb); gb.onclick = () => openSettings();
+
+  /* B29 prevlačenje bilo gde: slika ide u čitanje sa slike, dokument u formu za dodavanje */
+  const drop = document.createElement("div"); drop.className = "dropzone"; drop.hidden = true; drop.innerHTML = `<div><b>Pusti fajl</b><span>Slika: pitaj sa slike · PDF, TXT, MD: dodaj u mozak firme</span></div>`;
+  document.body.append(drop);
+  let depth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; depth++; drop.hidden = false; });
+  addEventListener("dragleave", () => { depth = Math.max(0, depth - 1); if (!depth) drop.hidden = true; });
+  addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); depth = 0; drop.hidden = true;
+    const f = e.dataTransfer.files[0]; if (!f) return;
+    const put = (input) => { const dt = new DataTransfer(); dt.items.add(f); input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true })); };
+    if (f.type.startsWith("image/")) {
+      const pf = $("#photo-file"); if (!pf || $("#btn-photo").hidden) return toast("Čitanje sa slike nije dostupno u ovom pregledaču.");
+      document.querySelector('.tabs [data-tab="pitaj"]')?.click(); put(pf); return;
+    }
+    if (!/\.(pdf|txt|md)$/i.test(f.name)) return toast("Mogu da primim sliku, PDF, TXT ili MD.");
+    document.querySelector('.tabs [data-tab="izvori"]')?.click();
+    setTimeout(() => {
+      const form = $("#upload"); if (!form || form.hidden) return toast("Tvoja uloga ne može da dodaje dokumente.");
+      put(form.querySelector('input[type="file"]'));
+      const naslov = form.querySelector('[name="naslov"]'); if (naslov && !naslov.value) naslov.value = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+      naslov?.focus(); form.scrollIntoView({ block: "center" }); toast("Fajl je u formi. Proveri naslov i ko sme da vidi, pa dodaj.");
+    }, 300);
+  });
+
+  /* B24 obaveštenje u aplikaciji kad se praćena tema promeni */
+  let lastNews = 0;
+  async function pollWatch() {
+    if (document.hidden) return;
+    await window.Extras?.refreshWatch?.();
+    const n = +($("#btn-watch")?.dataset.n || 0);
+    if (n > lastNews) toast(`Ima novosti u temama koje pratiš (${n}). Klikni zvonce gore desno.`);
+    lastNews = n;
+  }
+  setInterval(pollWatch, 5 * 60e3); document.addEventListener("visibilitychange", pollWatch);
+
+  /* B20 ispravka vlasniku dokumenta + B22 pitaj kolegu (Telegram ili mejl, šalje korisnik sam) */
+  const prevDone = window.Ux.done;
+  window.Ux.done = (a, text, data, qq) => {
+    prevDone(a, text, data, qq);
+    const row = a.querySelector(".again-row"); if (!row) return;
+    const cited = new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => +m[1]));
+    const owners = [...new Set((data?.sources || []).filter((s) => cited.has(s.n) && s.vlasnik).map((s) => s.vlasnik))];
+    const who = (data?.ko_zna || []).map((k) => (typeof k === "string" ? k : k.ime || k.osoba)).filter(Boolean);
+    if (data?.pitanje_id) row.insertAdjacentHTML("beforeend", `<button type="button" class="ghost small ux-fix">Javi ispravku${owners.length ? " vlasniku" : ""}</button>`);
+    row.insertAdjacentHTML("beforeend", `<button type="button" class="ghost small ux-colleague">Pitaj kolegu</button>`);
+    row.querySelector(".ux-fix")?.addEventListener("click", (e) => {
+      if (a.querySelector(".fix-form")) return;
+      row.insertAdjacentHTML("afterend", `<form class="fix-form"><label>Šta nije tačno ili je zastarelo?${owners.length ? ` <span class="muted">Ide vlasniku: ${esc(owners.join(", "))} (preko uprave)</span>` : ""}<textarea maxlength="400" required rows="2" placeholder="Npr. iznos je promenjen u januaru, novi je 3.500 RSD"></textarea></label><div class="row"><button type="submit" class="small">Pošalji ispravku</button><button type="button" class="ghost small" data-x>Otkaži</button></div></form>`);
+      const f = a.querySelector(".fix-form"); f.querySelector("textarea").focus();
+      f.querySelector("[data-x]").onclick = () => f.remove();
+      f.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const note = (owners.length ? `[za: ${owners.join(", ")}] ` : "") + f.querySelector("textarea").value.trim();
+        try { await window.App.api(`/api/ocena/${encodeURIComponent(data.pitanje_id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ocena: -1, komentar: note.slice(0, 500) }) }); f.outerHTML = `<p class="fix-ok muted">Ispravka je poslata. Uprava je vidi u „Praznine u znanju“ i prosleđuje vlasniku.</p>`; }
+        catch (err) { toast(err.message); }
+      };
+    });
+    row.querySelector(".ux-colleague").addEventListener("click", (e) => {
+      const name = who[0] || "";
+      const msg = `${name ? name + ", " : ""}imam pitanje: ${qq}\n\nMozak firme kaže: ${text.replace(/\[\d+\]/g, "").trim().slice(0, 500)}\n\nDa li je ovo tačno?`;
+      const tg = `https://t.me/share/url?url=${encodeURIComponent(location.origin)}&text=${encodeURIComponent(msg)}`;
+      const mail = `mailto:?subject=${encodeURIComponent("Pitanje: " + qq.slice(0, 80))}&body=${encodeURIComponent(msg)}`;
+      const box = document.createElement("div"); box.className = "colleague";
+      box.innerHTML = `<span class="muted">${name ? `Najviše zna: <b>${esc(name)}</b>. ` : ""}Poruka se otvara u tvojoj aplikaciji, ništa se ne šalje samo.</span><a class="small btn-like" href="${esc(tg)}" target="_blank" rel="noopener">Telegram</a><a class="ghost small btn-like" href="${esc(mail)}">Mejl</a>`;
+      e.currentTarget.replaceWith(box);
+    });
+  };
+
+  const prevCmds = window.Ux.commands;
+  Object.assign(window.Ux, {
+    openSettings, setScript, cyr,
+    commands: () => [...(prevCmds?.() || []), { label: "Podešavanja", run: () => openSettings() }, { label: "Stanje sistema", run: () => openSettings("status") },
+      { label: `Pismo: ${ls.get("ux:pismo", "lat") === "cir" ? "latinica" : "ћирилица"}`, run: () => setScript(ls.get("ux:pismo", "lat") !== "cir") }],
+  });
+})();

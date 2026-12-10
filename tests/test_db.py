@@ -1,6 +1,8 @@
 """Runtime records live in one SQLite file (WAL): safe when the web app, the Telegram bot and the MCP server
 write at the same time from separate processes, which the old JSONL files with in-process locks were not."""
 import json
+
+import pytest
 import multiprocessing as mp
 import os
 
@@ -82,3 +84,17 @@ def test_legacy_import_survives_bad_lines_and_existing_target(tmp_path):
     (tmp_path / "razgovori.uvezeno" / "x.json").write_text("{}", encoding="utf-8")
     store = insights.ConvoStore(str(folder))  # must not crash startup
     assert [r["id"] for r in store._t.rows()] == ["d" * 12] and not folder.exists()
+
+
+def test_shared_convo_link_expires_after_seven_days(tmp_path):
+    from datetime import datetime, timedelta
+    store = insights.ConvoStore(str(tmp_path / "razgovori"))
+    cid = store.save("teren", [{"q": "a", "a": "b"}])
+    saved = datetime.fromisoformat(store.load(cid, "teren")["vreme"])
+    assert store.load(cid, "teren", now=saved + timedelta(days=6, hours=23))["vazi_do"] == (saved + timedelta(days=7)).isoformat(timespec="seconds")
+    with pytest.raises(insights.ExtraError) as e:
+        store.load(cid, "teren", now=saved + timedelta(days=7, seconds=1))
+    assert e.value.status == 410
+    with pytest.raises(insights.ExtraError) as e:  # another role still sees "does not exist", never "expired"
+        store.load(cid, "uprava", now=saved + timedelta(days=8))
+    assert e.value.status == 404

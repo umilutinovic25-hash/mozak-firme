@@ -90,7 +90,7 @@ function shareButton() {
     try {
       const r = await X.post("/api/razgovor", { uloga: role, poruke: transcript.slice(-20) });
       const url = `${location.origin}${location.pathname}#razgovor=${r.id}`;
-      try { await navigator.clipboard.writeText(url); X.toast("Link je kopiran. Otvoriće ga samo kolege iste uloge."); }
+      try { await navigator.clipboard.writeText(url); X.toast("Link je kopiran. Važi 7 dana i otvoriće ga samo kolege iste uloge."); }
       catch { X.toast(url); }
     } catch (err) { X.toast(err.message); }
   };
@@ -101,7 +101,7 @@ async function openShared() {
   try {
     const d = await api(`/api/razgovor/${m[1]}?${qs({ uloga: role })}`);
     $("#empty").hidden = true;
-    $("#chat").insertAdjacentHTML("beforeend", `<div class="shared-head msg-a"><strong>Podeljen razgovor</strong> <span class="muted">${escd(d.vreme.slice(0, 10))} · samo za čitanje</span></div>` +
+    $("#chat").insertAdjacentHTML("beforeend", `<div class="shared-head msg-a"><strong>Podeljen razgovor</strong> <span class="muted">${escd(d.vreme.slice(0, 10))} · samo za čitanje${d.vazi_do ? ` · link važi do ${escd(d.vazi_do.slice(0, 10))}` : ""}</span></div>` +
       d.poruke.map((p) => `<div class="msg-q">${esc(p.q)}</div><div class="msg-a shared"><div class="text">${esc(p.a)}</div>${p.izvori.length ? `<p class="muted small-print">Izvori: ${p.izvori.map(esc).join(" · ")}</p>` : ""}</div>`).join(""));
     $("#chat").querySelectorAll(".msg-a.shared .text").forEach(markTerms);
   } catch (err) { X.toast(err.message === "Razgovor ne postoji" ? "Razgovor ne postoji ili nije podeljen sa tvojom ulogom." : err.message); }
