@@ -159,3 +159,111 @@
 
   window.Ux = { start, firstToken, done, stopped, idle };
 })();
+
+
+/* ---------- R2: brojevi i podaci (A11 brojač, A12 LCD rokovi, A13 Gantt, A14 bento uprava, A15 sparkline, A16 manometar, A17 tlocrt) ---------- */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const api = (p) => window.App.api(p);
+  const role = () => window.App.role();
+  const TODAY = () => window.TODAY || new Date().toISOString().slice(0, 10);
+  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  const dm = (iso) => iso.slice(8, 10) + "." + iso.slice(5, 7) + ".";
+
+  /* A11 brojač: broj vidljivih izvora se odvrće pri promeni uloge */
+  function roll(el, from, to) {
+    if (reduce || from === to) return;
+    const t0 = performance.now(), dur = 520;
+    const tick = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = String(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+  let shown = null;
+  new MutationObserver(() => {
+    const el = $("#strip strong"); if (!el) return;
+    const to = parseInt(el.textContent, 10);
+    if (Number.isFinite(to) && shown !== null && to !== shown && !el.dataset.rolling) { el.dataset.rolling = "1"; roll(el, shown, to); setTimeout(() => delete el.dataset.rolling, 560); }
+    if (Number.isFinite(to)) shown = to;
+  }).observe($("#strip"), { childList: true, subtree: true, characterData: true });
+
+  /* A12 LCD rokovi + A14 bento + A15 sparkline: brifing */
+  function lcd(box) {
+    box.querySelectorAll(".item .when:not(.lcd)").forEach((w) => w.classList.add("lcd"));
+  }
+  function spark(rows) {
+    const w = 140, h = 34, max = Math.max(1, ...rows.map((r) => r.ukupno));
+    const pt = (v, i) => `${(i / (rows.length - 1)) * w},${h - 3 - (v / max) * (h - 6)}`;
+    const all = rows.map((r, i) => pt(r.ukupno, i)).join(" "), miss = rows.map((r, i) => pt(r.bez_odgovora, i)).join(" ");
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="Pitanja po danu, poslednjih ${rows.length} dana"><polyline class="s-all" points="${all}"/><polyline class="s-miss" points="${miss}"/></svg>`;
+  }
+  async function bento(box) {
+    if (role() !== "uprava" || box.querySelector(".bento")) return;
+    try {
+      const [ps, g] = await Promise.all([api(`/api/projekti?uloga=uprava`), api(`/api/praznine?uloga=uprava`)]);
+      if (box.querySelector(".bento")) return;
+      const red = ps.filter((p) => p.rizik?.nivo === "crveno").length, late = ps.reduce((a, p) => a + (p.kasni || 0), 0);
+      const mails = ps.reduce((a, p) => a + ((p.rizik?.razlozi || []).join(" ").match(/(\d+) mejl/)?.[1] | 0), 0);
+      const tiles = [
+        ["big risk", red, `projekta u crvenom`, ps.filter((p) => p.rizik?.nivo === "crveno").map((p) => p.sifra).join(" · ")],
+        ["", late, "zadataka kasni", "po CRM-u"],
+        ["", mails, "mejlova čeka odgovor", "na projektima"],
+        ["wide", g.praznine.length, "praznina u znanju", spark(g.po_danu || [])],
+        ["", String(g.procena_sati).replace(".", ","), "sati uštedeno", `${g.odgovoreno} odgovora × ${g.minuta_po_pitanju} min`],
+      ];
+      box.insertAdjacentHTML("afterbegin", `<section class="bento" aria-label="Pregled za upravu">${tiles.map(([c, n, l, sub]) => `<div class="tile ${c}"><b class="num" data-n="${esc(n)}">${esc(n)}</b><span>${esc(l)}</span><small>${String(sub).startsWith("<svg") ? sub : esc(sub)}</small></div>`).join("")}</section>`);
+      box.querySelectorAll(".bento .num").forEach((b) => { const n = parseFloat(String(b.dataset.n).replace(",", ".")); if (Number.isInteger(n)) roll(b, 0, n); });
+    } catch { /* bento je dodatak: brifing radi i bez njega */ }
+  }
+  new MutationObserver(() => { const b = $("#brifing-body"); if (b && b.children.length) { lcd(b); bento(b); } })
+    .observe($("#brifing-body"), { childList: true });
+
+  /* A13 Gantt + A16 manometar: projekti */
+  function gauge(p) {
+    const max = 6, v = Math.min(max, p.rizik?.poeni || 0), a = Math.PI * (1 - v / max);
+    const x = 22 + 17 * Math.cos(a), y = 22 - 17 * Math.sin(a);
+    return `<svg class="gauge ${esc(p.rizik?.nivo || "")}" viewBox="0 0 44 26" role="img" aria-label="Rizik ${v} od ${max}"><path class="g-bg" d="M5 22a17 17 0 0 1 34 0"/><path class="g-val" d="M5 22a17 17 0 0 1 34 0" pathLength="100" data-v="${Math.round((v / max) * 100)}"/><line x1="22" y1="22" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/><circle cx="22" cy="22" r="2.4"/></svg>`;
+  }
+  async function projects(body) {
+    const cards = body.querySelector(".cards"); if (!cards || body.querySelector(".gantt")) return;
+    const r = role();
+    let ps; try { ps = await api(`/api/projekti?uloga=${r}`); } catch { return; }
+    if (r !== role()) return;
+    ps.forEach((p) => { const c = cards.querySelector(`.card[data-p="${CSS.escape(p.sifra)}"]`); if (c && !c.querySelector(".gauge")) c.insertAdjacentHTML("afterbegin", gauge(p)); });
+    cards.querySelectorAll(".gauge .g-val").forEach((el) => el.style.setProperty("--v", el.dataset.v || 0));
+    const det = (await Promise.all(ps.map((p) => api(`/api/projekat/${encodeURIComponent(p.sifra)}?uloga=${r}`).catch(() => null)))).filter(Boolean);
+    if (!det.length || body.querySelector(".gantt") || r !== role()) return;
+    const today = TODAY(), from = -7, to = 28, span = to - from;
+    const pos = (iso) => ((days(today, iso) - from) / span) * 100;
+    const ticks = Array.from({ length: 6 }, (_, i) => from + i * 7);
+    const rows = det.map((p) => {
+      const tasks = (p.zadaci || []).filter((t) => t.rok);
+      const marks = tasks.map((t) => { const d = days(today, t.rok); const clamp = Math.max(0, Math.min(100, pos(t.rok)));
+        return `<button type="button" class="g-task ${esc(t.stanje || "")}" data-x="${clamp.toFixed(2)}" title="${esc(t.opis)} · ${esc(t.odgovoran || "")} · rok ${dm(t.rok)}${d < 0 ? ` (kasni ${-d} d)` : ""}" aria-label="${esc(t.opis)}, rok ${dm(t.rok)}"></button>`; }).join("");
+      const dl = p.rok ? (days(today, p.rok) > to ? `<span class="g-dl out">rok ${dm(p.rok)}${p.rok.slice(0, 4)} →</span>` : `<span class="g-dl" data-x="${pos(p.rok).toFixed(2)}" title="Rok projekta ${dm(p.rok)}"></span>`) : "";
+      return `<div class="g-row"><button type="button" class="g-name" data-p="${esc(p.sifra)}"><b>${esc(p.sifra)}</b> ${esc((p.naziv || "").split(",")[0])}</button><div class="g-track">${marks}${dl}</div></div>`;
+    }).join("");
+    const html = `<section class="gantt" aria-label="Rokovi zadataka, sledeće 4 nedelje"><div class="g-head"><span></span><div class="g-scale">${ticks.map((t) => `<i data-x="${(((t - from) / span) * 100).toFixed(2)}">${t === 0 ? "danas" : dm(new Date(Date.parse(today) + t * 864e5).toISOString().slice(0, 10))}</i>`).join("")}</div></div>${rows}<p class="g-legend"><span class="k kasni"></span>kasni <span class="k danas"></span>danas <span class="k"></span>sledi <span class="k dl"></span>rok projekta</p></section>`;
+    cards.insertAdjacentHTML("beforebegin", html);
+    body.querySelectorAll(".gantt [data-x]").forEach((el) => el.style.setProperty("--x", el.dataset.x + "%"));
+    body.querySelectorAll(".gantt .g-name").forEach((b) => (b.onclick = () => window.Extras?.showProject(b.dataset.p)));
+  }
+  new MutationObserver(() => { const b = $("#proj-body"); if (b) projects(b); }).observe($("#projekti"), { childList: true, subtree: true });
+
+  /* A17 tlocrt izvora */
+  async function plan(info) {
+    const list = $("#izvori-list"); if (!list || $(".plan")) return;
+    let src; try { src = await api(`/api/izvori?uloga=${role()}`); } catch { return; }
+    if ($(".plan")) return;
+    const total = window.App.total() || src.length, hidden = Math.max(0, total - src.length);
+    const TIPN = { dokument: "Dokumenti", mejl: "Mejlovi", kalendar: "Kalendar", crm: "Projekti (CRM)", sastanak: "Sastanci" };
+    const groups = {}; src.forEach((s) => (groups[s.tip] ||= []).push(s));
+    const rooms = Object.entries(groups).map(([t, xs]) => `<div class="room"><span class="r-name">${esc(TIPN[t] || t)} <b>${xs.length}</b></span><div class="r-cells">${xs.map((s) => `<button type="button" class="cell" data-src="${esc(s.doc_id)}" title="${esc(s.naziv)}" aria-label="${esc(s.naziv)}"></button>`).join("")}</div></div>`).join("");
+    const locked = hidden ? `<div class="room locked"><span class="r-name">Zaključano za tvoju ulogu <b>${hidden}</b></span><div class="r-cells">${"<i class=\"cell\"></i>".repeat(hidden)}</div></div>` : "";
+    info.insertAdjacentHTML("afterend", `<section class="plan" aria-label="Tlocrt izvora">${rooms}${locked}</section>`);
+    $(".plan").querySelectorAll("button.cell").forEach((b) => (b.onclick = () => window.Extras?.openSource(b.dataset.src, b)));
+  }
+  new MutationObserver(() => { const i = $("#izvori-info"); if (i && i.textContent && !$("#izvori").hidden) plan(i); })
+    .observe($("#izvori"), { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  document.addEventListener("click", (e) => { if (e.target.closest("#roles button")) { document.querySelectorAll(".plan, .bento, .gantt").forEach((x) => x.remove()); } }, true);
+})();

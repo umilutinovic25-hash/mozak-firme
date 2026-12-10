@@ -5,7 +5,7 @@ import json
 import os
 import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from . import db
 from .meetings import _fold
@@ -91,7 +91,17 @@ def cluster(rows: list[dict], threshold: float = 0.3) -> list[dict]:
     return out
 
 
-def report(log: QuestionLog) -> dict:
+def per_day(rows: list[dict], end: date, days: int = 14) -> list[dict]:
+    """Questions per calendar day for the last `days` days up to `end`: all and unanswered (for a sparkline)."""
+    out = []
+    for i in range(days - 1, -1, -1):
+        d = (end - timedelta(days=i)).isoformat()
+        day_rows = [r for r in rows if str(r.get("vreme", "")).startswith(d)]
+        out.append({"dan": d, "ukupno": len(day_rows), "bez_odgovora": sum(1 for r in day_rows if not r["odgovoreno"])})
+    return out
+
+
+def report(log: QuestionLog, today: date | None = None) -> dict:
     rows = log.rows()
     open_rows = [r for r in rows if not r["zatvoreno"]]
     unanswered = [r for r in open_rows if not r["odgovoreno"]]
@@ -106,6 +116,7 @@ def report(log: QuestionLog) -> dict:
         "procena_sati": round(answered * MINUTES_SAVED / 60, 1),
         "minuta_po_pitanju": MINUTES_SAVED,
         "praznine": cluster(unanswered),
+        "po_danu": per_day(rows, today or date.today()),
         "losi_odgovori": [
             {k: r[k] for k in ("id", "vreme", "uloga", "pitanje", "izvori", "komentar")} for r in sorted(disliked, key=lambda r: r["vreme"], reverse=True)
         ],

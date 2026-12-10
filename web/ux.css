@@ -63,3 +63,72 @@
 body:has(.convo:not([hidden])) .kbd-hint { display: none; }
 
 @media (prefers-reduced-motion: reduce) { .cite.stamp, .src summary .rel i, .steps li.on::before, .msg-a.streaming .text::after { animation: none; } }
+
+/* ---------- R2: brojevi i podaci ---------- */
+/* A12 LCD rokovi u brifingu */
+.when.lcd { font-family: var(--mono, ui-monospace, monospace); font-weight: 500; color: var(--accent-text); background: color-mix(in srgb, var(--bg) 70%, #000 30%); border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; letter-spacing: .06em; box-shadow: inset 0 1px 3px rgba(0,0,0,.45); white-space: nowrap; }
+:root[data-theme="light"] .when.lcd { background: #24201b; color: #f4a061; }
+
+/* A14 bento za upravu + A15 sparkline */
+.bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 0 22px; }
+.bento .tile { grid-column: span 2; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 2px; align-content: start; animation: ux-rise .45s cubic-bezier(.2,.8,.2,1) both; }
+.bento .tile:nth-child(2) { animation-delay: .05s; } .bento .tile:nth-child(3) { animation-delay: .1s; } .bento .tile:nth-child(4) { animation-delay: .15s; } .bento .tile:nth-child(5) { animation-delay: .2s; }
+.bento .tile.big { grid-column: span 2; grid-row: span 2; }
+.bento .tile.wide small { margin-top: 6px; }
+.bento .num { font-family: var(--display, var(--font)); font-size: 34px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bento .big .num { font-size: 64px; color: var(--accent-text); }
+.bento .tile span { font-size: 13.5px; }
+.bento .tile small { font-family: var(--mono, ui-monospace, monospace); font-size: 11.5px; color: var(--muted); }
+.spark { width: 140px; height: 34px; overflow: visible; }
+.spark polyline { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.spark .s-all { stroke: var(--muted); opacity: .6; }
+.spark .s-miss { stroke: var(--accent); }
+@media (max-width: 720px) { .bento { grid-template-columns: repeat(2, 1fr); } .bento .tile, .bento .tile.big, .bento .tile.wide { grid-column: span 2; grid-row: auto; } }
+@keyframes ux-rise { from { opacity: 0; transform: translateY(8px); } }
+
+/* A16 manometar rizika na kartici */
+.card { position: relative; }
+.card .gauge { position: absolute; right: 12px; top: 10px; width: 44px; height: 26px; overflow: visible; }
+.gauge path { fill: none; stroke-width: 4; stroke-linecap: round; }
+.gauge .g-bg { stroke: var(--line); }
+.gauge .g-val { stroke: var(--ok); stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--v, 0)); transition: stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1); }
+.gauge.zuto .g-val { stroke: #d6a02a; } .gauge.crveno .g-val { stroke: var(--warn); }
+.gauge line { stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; }
+.gauge circle { fill: var(--ink); }
+
+/* A13 Gantt rokova */
+.gantt { position: relative; margin: 0 0 18px; padding: 12px 14px 8px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--surface) 86%, transparent); }
+.g-head, .g-row { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 12px; align-items: center; }
+.g-scale { position: relative; height: 18px; }
+.g-scale i:last-child { transform: translateX(-100%); }
+.g-scale i:first-child { transform: none; }
+.g-scale i { position: absolute; left: var(--x); transform: translateX(-50%); font-style: normal; font-family: var(--mono, ui-monospace, monospace); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.g-row { padding: 6px 0; border-top: 1px dashed var(--line); }
+.g-name { text-align: left; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; font-size: 13px; padding: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-name b { font-family: var(--mono, ui-monospace, monospace); font-weight: 500; color: var(--accent-text); margin-right: 4px; }
+.g-name:hover { color: var(--accent-text); }
+.g-track { position: relative; height: 22px; background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 1px), var(--line) calc(20% - 1px) 20%); border-radius: 4px; }
+.g-task { position: absolute; left: var(--x); top: 50%; width: 12px; height: 12px; transform: translate(-50%, -50%) rotate(45deg); border: 0; padding: 0; border-radius: 2px; background: var(--muted); cursor: pointer; transition: transform .15s; }
+.g-task:hover, .g-task:focus-visible { transform: translate(-50%, -50%) rotate(45deg) scale(1.35); }
+.g-task.kasni { background: var(--warn); } .g-task.danas { background: var(--accent); }
+.g-dl { position: absolute; left: var(--x); top: 2px; bottom: 2px; width: 3px; border-radius: 2px; background: repeating-linear-gradient(-45deg, var(--accent) 0 3px, transparent 3px 6px); }
+.g-dl.out { position: absolute; right: 4px; left: auto; top: 3px; width: auto; background: none; font-family: var(--mono, ui-monospace, monospace); font-size: 11px; color: var(--muted); }
+.g-legend { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; margin: 8px 0 0; font-size: 11.5px; color: var(--muted); font-family: var(--mono, ui-monospace, monospace); }
+.g-legend .k { display: inline-block; width: 9px; height: 9px; transform: rotate(45deg); border-radius: 2px; background: var(--muted); margin-right: 2px; }
+.g-legend .k.kasni { background: var(--warn); } .g-legend .k.danas { background: var(--accent); }
+.g-legend .k.dl { transform: none; width: 3px; height: 12px; background: repeating-linear-gradient(-45deg, var(--accent) 0 3px, transparent 3px 6px); }
+/* linija "danas": prozor je -7..+28 dana, danas je na 20% */
+.g-track::after { content: ""; position: absolute; top: -6px; bottom: -6px; left: 20%; width: 2px; background: var(--accent); opacity: .55; border-radius: 1px; }
+@media (max-width: 640px) { .g-head, .g-row { grid-template-columns: 92px 1fr; } .g-name { font-size: 12px; } .g-scale i:nth-child(even) { display: none; } }
+
+/* A17 tlocrt izvora */
+.plan { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0; margin: 10px 0 20px; border: 2px solid var(--line); border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--surface) 80%, transparent); }
+.room { padding: 12px; border-right: 2px solid var(--line); border-bottom: 2px solid var(--line); margin: 0 -2px -2px 0; }
+.r-name { display: block; font-family: var(--mono, ui-monospace, monospace); font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.r-name b { color: var(--ink); font-weight: 500; }
+.r-cells { display: flex; flex-wrap: wrap; gap: 5px; }
+.cell { width: 18px; height: 18px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--accent-soft); padding: 0; cursor: pointer; transition: background .15s, transform .15s; display: inline-block; }
+button.cell:hover, button.cell:focus-visible { background: var(--accent); transform: scale(1.12); }
+.room.locked { background: repeating-linear-gradient(-45deg, transparent 0 7px, color-mix(in srgb, var(--line) 70%, transparent) 7px 8px); }
+.room.locked .cell { border-color: var(--line); background: transparent; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .bento .tile { animation: none; } .gauge .g-val { transition: none; } }

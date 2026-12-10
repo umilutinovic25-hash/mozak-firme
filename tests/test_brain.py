@@ -741,3 +741,13 @@ def test_bot_and_mcp_survive_model_outage(brain, tmp_path, monkeypatch):
     out = mcp_server.pitaj("Koliko je dnevnica?")
     assert out["odgovoreno"] is False and "ne odgovara" in out["odgovor"]
     assert log.rows() == []  # an outage is not a knowledge gap
+
+
+def test_gaps_per_day_counts_all_and_unanswered():
+    from datetime import date
+    rows = [{"vreme": "2026-12-09T10:00", "odgovoreno": True}, {"vreme": "2026-12-09T11:00", "odgovoreno": False},
+            {"vreme": "2026-12-10T09:00", "odgovoreno": False}, {"vreme": "2026-11-01T09:00", "odgovoreno": False}]
+    days = gaps.per_day(rows, date(2026, 12, 10))
+    assert len(days) == 14 and days[-1]["dan"] == "2026-12-10" and days[0]["dan"] == "2026-11-27"
+    assert (days[-2]["ukupno"], days[-2]["bez_odgovora"]) == (2, 1) and days[-1]["bez_odgovora"] == 1
+    assert sum(d["ukupno"] for d in days) == 3  # the November row is outside the window

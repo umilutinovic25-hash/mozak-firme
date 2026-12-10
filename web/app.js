@@ -175,7 +175,7 @@ async function ask(q, opts = {}) {
     window.Ux?.idle(a);
   }
 }
-window.App = { ask, stop: () => askCtl?.abort(), isBusy: () => busy, role: () => role };
+window.App = { ask, api, stop: () => askCtl?.abort(), isBusy: () => busy, role: () => role, total: () => totalSources };
 
 // while the answer streams, [n] already shows as a citation chip (not clickable until the answer is checked)
 function liveHtml(text) {
