@@ -17,19 +17,31 @@
   --glow: transparent;
   --surface-2: #f2f0ec;
 }
-/* noć: topli ugljen + narandžasta kao zaštitna oprema (jedan akcenat) */
+/* bakar i patina: maslinasti ugljen, patina zelena kao akcenat, bakar za upozorenja i oznaku firme */
 :root[data-theme="dark"], :root:not([data-theme]) {
-  --bg: #0e0d0c; --surface: #171614; --surface-2: #1e1c19; --ink: #efe9df; --muted: #a8a094; --line: #2b2925;
-  --accent: #f08a3e; --accent-text: #f4a061; --accent-ink: #170b03; --accent-soft: rgba(240, 138, 62, .13);
-  --ok: #8fd0ad; --warn: #ff9478; --warn-soft: rgba(255, 120, 90, .12);
-  --grid-line: rgba(239, 233, 223, .028);
-  --glow: rgba(240, 138, 62, .22);
+  --bg: #0f1311; --surface: #161b18; --surface-2: #1d231f; --ink: #e6ebe5; --muted: #9ba59d; --line: #29312c;
+  --accent: #4fb3a1; --accent-text: #72c9b8; --accent-ink: #04130f; --accent-soft: rgba(79, 179, 161, .14);
+  --copper: #c97a45; --copper-ink: #140d08;
+  --ok: #a6c66f; --caution: #d9b45a; --warn: #e08a55; --warn-soft: rgba(224, 138, 85, .13);
+  --grid-line: rgba(230, 235, 229, .03);
+  --glow: rgba(79, 179, 161, .16);
   color-scheme: dark;
 }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) { --bg: #ebeae7; --surface: #f9f8f6; --surface-2: #f2f0ec; --ink: #1f1d1a; --muted: #5c5750; --line: #d6d3ce;
-    --accent: #b5541c; --accent-text: #984312; --accent-soft: #f4e2d5; --accent-ink: #fff; --grid-line: rgba(31,29,26,.045); --glow: transparent; color-scheme: light; }
+:root[data-theme="light"] {
+  --bg: #eaeee9; --surface: #f9fbf8; --surface-2: #eff3ee; --ink: #18201b; --muted: #4f5a52; --line: #cfd8d0;
+  --accent: #1d7568; --accent-text: #16615a; --accent-soft: #d7ebe5; --accent-ink: #fff;
+  --copper: #a8602f; --copper-ink: #fff7f0;
+  --ok: #4b6e1f; --caution: #7a5d0e; --warn: #a14d1c; --warn-soft: #f6e3d6;
+  --grid-line: rgba(24, 32, 27, .05); --glow: transparent; color-scheme: light;
 }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) { --bg: #eaeee9; --surface: #f9fbf8; --surface-2: #eff3ee; --ink: #18201b; --muted: #4f5a52; --line: #cfd8d0;
+    --accent: #1d7568; --accent-text: #16615a; --accent-soft: #d7ebe5; --accent-ink: #fff; --copper: #a8602f; --copper-ink: #fff7f0;
+    --ok: #4b6e1f; --caution: #7a5d0e; --warn: #a14d1c; --warn-soft: #f6e3d6; --grid-line: rgba(24, 32, 27, .05); --glow: transparent; color-scheme: light; }
+}
+/* površine pregledača iz palete */
+:root { accent-color: var(--accent); scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
+::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); color: var(--ink); }
 
 /* pozadina: plan (blueprint mreža) + topao sjaj reflektora + zrno */
 body {
@@ -53,8 +65,8 @@ body::after {
 .brand strong { font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: -.01em; }
 .brand .sub { font-family: var(--mono); font-size: 11.5px; letter-spacing: .04em; }
 .mark {
-  width: 30px; height: 30px; border-radius: 6px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
-  background: repeating-linear-gradient(-45deg, var(--accent) 0 6px, #16120e 6px 12px);
+  width: 30px; height: 30px; border-radius: 6px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--copper) 60%, transparent);
+  background: repeating-linear-gradient(-45deg, var(--copper) 0 6px, var(--copper-ink) 6px 12px);
 }
 .role { background: color-mix(in srgb, var(--bg) 70%, transparent); }
 .role button { font-family: var(--display); font-weight: 600; letter-spacing: .01em; transition: color .2s var(--ease), background .25s var(--ease); }
@@ -82,8 +94,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; letter-spacing: -.01
 /* prazan ekran: veliki naslov */
 .empty .hero { font-family: var(--display); font-weight: 700; font-size: clamp(34px, 5.2vw, 58px); line-height: 1.02; letter-spacing: -.025em; margin: 18px 0 14px; max-width: 14ch; }
 .empty .hero em { font-style: normal; color: var(--accent-text); }
-.empty .kicker { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; }
-.empty .kicker::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 .empty > p { font-size: 16px; }
 .empty, .msg-q, .msg-a { animation: rise .5s var(--ease) both; }
 .chips button { background: color-mix(in srgb, var(--surface) 80%, transparent); transition: border-color .2s var(--ease), color .2s, transform .2s var(--ease), background .2s; }
